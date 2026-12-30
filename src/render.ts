@@ -306,10 +306,10 @@ export function render(
   c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
   c.drawImage(
     (walking ? frames[6] : idle)[walking ? Math.floor(clock * 15) % 8 : frame],
-    -36,
-    -36,
-    72,
-    72,
+    -44,
+    -44,
+    88,
+    88,
   );
   c.restore();
   for (const a of g.shots) {

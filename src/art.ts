@@ -132,24 +132,13 @@ export function title() {
     if (x > 490 && rnd() < 0.16) pine(x, y, 50 + rnd() * 124, "#0c0e20");
   }
   // Traveller on the near ridge
-  box(328, 227, 8, 34, ink);
-  box(343, 228, 7, 34, ink);
-  box(327, 211, 22, 33, "#131126");
   for (let j = 0; j < 54; j++) {
     const y = 214 + j * 0.4 + Math.sin(j * 0.13) * 4;
     box(335 - j, y, 1, 34 - j * 0.55 + Math.sin(j * 0.35) * 3, "#811d3d");
     box(335 - j, y, 1, 5, "#e7423a");
   }
-  box(331, 195, 16, 17, ink);
-  box(334, 192, 11, 4, ink);
-  box(346, 198, 3, 11, "#71304a");
-  box(341, 202, 8, 2, "#ffcc6d");
-  box(328, 211, 22, 5, "#fa5534");
-  for (let j = 0; j < 39; j++) {
-    box(349 + j * 0.62, 229 - j, 4, 1, "#e58255");
-    box(349 + j * 0.62, 229 - j, 2, 1, "#fff1bd");
-  }
-  for (let j = 0; j < 17; j++) box(345 + j, 216 + j * 0.65, 2, 3, "#ffb54b");
+  c.imageSmoothingEnabled = false;
+  c.drawImage(defender(0, false), 294, 179, 88, 88);
   for (let i = 0; i < 300; i++)
     box(rnd() * 576, 208 + rnd() * 116, 1, rnd() * 2, "#ff793caa");
   return c.canvas;
@@ -245,11 +234,12 @@ const ink = "#100f23",
   mint = "#27e5bf";
 const dyes = ["#f84e65", "#ff883d", "#d34564", "#b196e7", "#b2dc59", "#ff513c"];
 export function sprite(i: number, f = 0, level = 1, running = true) {
+  if (i === 6) return defender(f, running);
   const c = surface(26, 26),
     b = paint(c),
     t = (f * Math.PI) / 4,
     lift = Math.round(Math.sin(t)),
-    color = i < 6 ? weapons[i].color : i === 6 ? mint : dyes[i - 7];
+    color = i < 6 ? weapons[i].color : dyes[i - 7];
   function plate(
     x: number,
     y: number,
@@ -328,69 +318,47 @@ export function sprite(i: number, f = 0, level = 1, running = true) {
     plate(x, 18 + side * step, 4, 4, slate, steel);
   }
   c.translate(0, running ? -Math.abs(step) : Math.min(0, lift));
-  if (i === 6) {
-    for (let j = 0; j < 11; j++) {
-      const y = 13 + Math.sin(t + j * 0.6) * 1.6 + j * 0.22;
-      b(11 - j, y, 1, 5, "#932f3a");
-      b(11 - j, y, 1, 2, "#ff792f");
-    }
-    plate(8, 12, 10, 7, "#187676", mint);
-    plate(8, 16, 10, 2, brass);
-    plate(7, 5, 12, 9, "#1cae9e", mint);
-    plate(9, 3, 8, 4, mint);
-    b(8, 8, 11, 5, ink);
-    b(10, 9, 2, 3, light);
-    b(15, 9, 2, 3, light);
-    b(7, 13, 12, 2, "#ff8c41");
-    b(9, 13, 4, 1, light);
-    plate(5, 14 - step, 4, 4, steel);
-    plate(18, 14 + step, 4, 4, brass);
-    b(21, 8 + step, 2, 10, ink);
-    plate(20, 7 + step, 4, 5, mint);
-    b(21, 6 + step, 2, 4, light);
-  } else {
-    const big = i === 9 || i === 12;
-    if (i === 7 || i === 8 || i === 11) {
-      for (const side of [-1, 1])
-        for (let j = 0; j < 9; j++) {
-          const y = 11 - j * (i === 8 ? 0.95 : 0.35) + Math.sin(t) * j * 0.45;
-          b(12 + side * (5 + j), y, 2, 7 - j * 0.46, ink);
-          b(12 + side * (5 + j), y + 1, 2, 4 - j * 0.38, color);
-        }
-    }
-    plate(8, 11, 10, 8, color);
-    b(11, 15, 4, 2, brass);
-    if (big || i === 10) {
-      for (const side of [-1, 1]) {
-        const x = side < 0 ? 2 : 18;
-        plate(x, 10, 6, 6, color);
-        plate(x + 1, 15 + step * side, 4, 5, slate, color);
+  const big = i === 9 || i === 12;
+  if (i === 7 || i === 8 || i === 11) {
+    for (const side of [-1, 1])
+      for (let j = 0; j < 9; j++) {
+        const y = 11 - j * (i === 8 ? 0.95 : 0.35) + Math.sin(t) * j * 0.45;
+        b(12 + side * (5 + j), y, 2, 7 - j * 0.46, ink);
+        b(12 + side * (5 + j), y + 1, 2, 4 - j * 0.38, color);
       }
-    }
-    plate(big ? 6 : 7, 6, big ? 14 : 12, 9, color);
-    if (i === 10 || i === 12) {
-      plate(7, 4, 12, 5, slate, steel);
-      b(12, 3, 2, 8, brass);
-    }
-    if (i === 11) {
-      b(10, 3, 6, 2, color);
-      b(12, 1, 2, 6, light);
-    }
-    if (i !== 8 && i !== 11)
-      for (const side of [-1, 1])
-        for (let j = 0; j < 5; j++) {
-          const x = 12 + side * (4 + j);
-          b(x - 1, 7 - j, 4, 4, ink);
-          b(x, 7 - j, 2, 2, i === 12 ? brass : color);
-        }
-    b(8, 9, 10, 4, ink);
-    b(9, 10, 3, 2, light);
-    b(14, 10, 3, 2, light);
-    b(10, 13, 1, 2, light);
-    b(15, 13, 1, 2, light);
-    if (i === 10) plate(13, 13, 7, 7, slate, steel);
-    if (i === 8) b(11, 5, 4, 3, brass);
   }
+  plate(8, 11, 10, 8, color);
+  b(11, 15, 4, 2, brass);
+  if (big || i === 10) {
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? 2 : 18;
+      plate(x, 10, 6, 6, color);
+      plate(x + 1, 15 + step * side, 4, 5, slate, color);
+    }
+  }
+  plate(big ? 6 : 7, 6, big ? 14 : 12, 9, color);
+  if (i === 10 || i === 12) {
+    plate(7, 4, 12, 5, slate, steel);
+    b(12, 3, 2, 8, brass);
+  }
+  if (i === 11) {
+    b(10, 3, 6, 2, color);
+    b(12, 1, 2, 6, light);
+  }
+  if (i !== 8 && i !== 11)
+    for (const side of [-1, 1])
+      for (let j = 0; j < 5; j++) {
+        const x = 12 + side * (4 + j);
+        b(x - 1, 7 - j, 4, 4, ink);
+        b(x, 7 - j, 2, 2, i === 12 ? brass : color);
+      }
+  b(8, 9, 10, 4, ink);
+  b(9, 10, 3, 2, light);
+  b(14, 10, 3, 2, light);
+  b(10, 13, 1, 2, light);
+  b(15, 13, 1, 2, light);
+  if (i === 10) plate(13, 13, 7, 7, slate, steel);
+  if (i === 8) b(11, 5, 4, 3, brass);
   return c.canvas;
 }
 
@@ -438,6 +406,148 @@ export function citadel(f: number) {
     const w = Math.floor((6 - Math.abs(j)) * 0.8);
     b(33 - w, 9 + j + Math.sin(t) * 2, w * 2 + 2, 1, mint);
     b(33 - w, 9 + j + Math.sin(t) * 2, w + 1, 1, light);
+  }
+  return c.canvas;
+}
+
+// A 44px portrait with a separate stride, coat, casting hand and head.
+function defender(frame: number, running: boolean) {
+  const c = surface(44, 44),
+    b = paint(c),
+    phase = (frame * Math.PI) / 4;
+  const stride = running ? Math.round(2 * Math.sin(phase)) : 0;
+  const bounce = running
+    ? -Math.abs(stride)
+    : Math.min(0, Math.round(Math.sin(phase)));
+  const skin = "#c8784b",
+    warm = "#e99a60",
+    shadow = "#90432f",
+    wine = "#78213a",
+    red = "#bd3934",
+    silk = "#f4633e",
+    pink = "#ffc1ac",
+    hair = "#211c29",
+    rim = "#0d0c19";
+  function patch(x: number, y: number, w: number, h: number, col: string) {
+    b(x - 1, y - 1, w + 2, h + 2, rim);
+    b(x, y, w, h, col);
+  }
+  b(8, 39, 26, 2, "#060b19aa");
+  b(12, 41, 18, 1, "#060b1966");
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? 13 : 23,
+      y = 36 + side * stride;
+    patch(x, 31, 6, y - 29, wine);
+    b(x + 1, 31, 2, y - 30, red);
+    patch(x, y, 7, 3, "#673132");
+    b(x + 2, y, 5, 1, "#d17843");
+  }
+  c.translate(0, bounce);
+  // Wind-swept lining and brass-edged lapels.
+  for (let j = 0; j < 12; j++) {
+    const y = 22 + j * 0.42 + Math.sin(phase + j * 0.42) * 1.4;
+    b(14 - j, y, 1, 9 - j * 0.45, "#172142");
+    b(14 - j, y, 1, 2, "#455781");
+    b(14 - j, y + 8 - j * 0.45, 1, 1, brass);
+  }
+  patch(11, 22, 19, 12, wine);
+  b(12, 22, 16, 11, red);
+  for (let i = 0; i < 7; i++) {
+    b(13 + i, 25 + i, 15 - 2 * i, 1, pink);
+    b(12 + i, 25 + i, 2, 1, silk);
+    b(27 - i, 25 + i, 2, 1, brass);
+  }
+  b(20, 30, 1, 5, wine);
+  b(21, 30, 1, 1, brass);
+  b(21, 33, 1, 1, brass);
+  b(25, 28, 4, 2, mint);
+  b(26, 27, 2, 4, mint);
+  b(26, 28, 1, 1, light);
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? 7 : 29,
+      y = side < 0 ? 29 + stride : 26 - stride;
+    patch(x, 22, 5, y - 19, red);
+    b(x, 22, 5, 2, silk);
+    b(x, y - 1, 5, 2, wine);
+    b(x, y, 5, 1, brass);
+    b(x + 1, y - 1, 3, 2, mint);
+    patch(x + 1, y + 2, 4, 3, skin);
+    b(x + 1, y + 2, 3, 1, warm);
+  }
+  const hand = 27 - stride;
+  patch(35, hand - 7, 2, 14, "#a96432");
+  b(35, hand - 6, 1, 12, brass);
+  patch(33, hand - 7, 6, 2, brass);
+  b(33, hand - 7, 5, 1, light);
+  for (let j = -4; j <= 4; j++) {
+    const w = Math.round((4 - Math.abs(j)) * 0.75);
+    const y = hand - 12 + j + Math.round(Math.cos(phase));
+    b(34 - w, y, 4 + 2 * w, 1, rim);
+    b(35 - w, y, 2 + 2 * w, 1, mint);
+    b(35 - w, y, 1 + w, 1, light);
+  }
+  b(34, hand + 1, 3, 3, warm);
+  b(35, hand + 2, 2, 1, skin);
+  // Rounded scalp, temples and ears.
+  const widths = [
+    5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 11, 11, 10, 9, 8,
+  ];
+  widths.forEach((w, j) => {
+    const y = 4 + j,
+      x = 21 - w;
+    if (!j) b(x - 1, y - 1, w * 2 + 2, 1, rim);
+    b(x - 1, y, w * 2 + 2, 1, rim);
+    b(x, y, w * 2, 1, shadow);
+    b(x + 2, y, w * 2 - 3, 1, skin);
+    if (j < 11) b(x + 4, y, 2 * w - 6, 1, warm);
+  });
+  b(16, 5, 7, 1, "#ffd294");
+  b(14, 6, 4, 1, "#ffc186");
+  patch(8, 15, 3, 5, skin);
+  b(9, 16, 2, 2, shadow);
+  b(13, 11, 6, 1, hair);
+  b(25, 11, 5, 1, hair);
+  // The beard tapers below the collar with cool grey streaks.
+  const beard = [11, 11, 11, 11, 10, 10, 9, 8, 7, 5, 3];
+  beard.forEach((w, j) => {
+    const x = 21 - w,
+      y = 18 + j;
+    b(x - 1, y, w * 2 + 2, 1, rim);
+    b(x, y, w * 2, 1, hair);
+    b(x, y, 2, 1, "#403441");
+    if (j < 4) b(14 + j, y, 16 - 2 * j, 1, skin);
+  });
+  for (const [x, y, h] of [
+    [12, 20, 3],
+    [14, 23, 2],
+    [17, 25, 2],
+    [19, 24, 2],
+    [24, 25, 2],
+    [27, 22, 3],
+    [29, 21, 2],
+  ]) {
+    b(x, y, 1, h, "#635968");
+    b(x + 1, y + 1, 1, h - 1, "#423d50");
+  }
+  b(17, 20, 11, 2, rim);
+  b(16, 21, 3, 2, rim);
+  b(26, 21, 3, 2, rim);
+  b(20, 22, 5, 1, "#dd7757");
+  b(21, 23, 3, 1, "#994638");
+  b(21, 17, 3, 3, shadow);
+  b(21, 17, 2, 2, warm);
+  // Heavy black frames, clear lenses, and a travelling reflection.
+  b(9, 13, 25, 2, rim);
+  for (const x of [11, 23]) {
+    b(x, 14, 10, 4, rim);
+    b(x + 1, 17, 8, 2, rim);
+    b(x + 2, 19, 6, 1, rim);
+    b(x + 1, 14, 8, 3, "#a86d58");
+    b(x + 2, 17, 6, 1, "#da956c");
+    b(x + 2, 15, 6, 2, "#ffe7bb");
+    b(x + 5, 14, 2, 3, rim);
+    b(x + 1, 14, 2, 1, "#a2d4df");
+    if (frame === 2) b(x + 2, 15, 1, 1, light);
   }
   return c.canvas;
 }
