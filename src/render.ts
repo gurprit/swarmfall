@@ -1,7 +1,50 @@
 import { Game, home, Point, Tower } from "./game";
 import { weapons } from "./data";
-import { paint, sprite, terrain, title } from "./art";
-export const art = Array.from({ length: 13 }, (_, i) => sprite(i));
+import { paint, sprite, terrain, title, citadel, surface } from "./art";
+const frames = Array.from({ length: 13 }, (_, i) =>
+  Array.from({ length: 8 }, (_, f) => sprite(i, f)),
+);
+export const art = frames.map((row) => row[0]);
+const turrets = [1, 2, 3].map((l) =>
+  frames
+    .slice(0, 6)
+    .map((row, i) => (l === 1 ? row : row.map((_, f) => sprite(i, f, l)))),
+);
+const idle = frames[6].map((_, f) => sprite(6, f, 1, false));
+const fort = idle.map((_, f) => citadel(f));
+const glows = weapons.map((w) => {
+  const ctx = surface(96, 96),
+    grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+  grad.addColorStop(0, w.color + "88");
+  grad.addColorStop(1, w.color + "00");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 96, 96);
+  return ctx.canvas;
+});
+// Reuse previous positions across render frames without adding them to saves.
+const previous = new WeakMap<Point, Point & { id?: number }>();
+let facing = 1,
+  walking = false,
+  clock = 0;
+function remember(p: Point & { id?: number }) {
+  let old = previous.get(p);
+  if (!old) {
+    old = { x: 0, y: 0 };
+    previous.set(p, old);
+  }
+  old.x = p.x;
+  old.y = p.y;
+  old.id = p.id;
+}
+export function snapshot(g: Game) {
+  remember(g.hero);
+  for (const m of g.mobs) remember(m);
+  for (const a of g.shots) remember(a);
+  for (const d of g.drops) if (d.pullTime) remember(d);
+}
+const recoil = new WeakMap<Tower, { cd: number; shot: number }>();
+const flashes = new WeakMap<Point, number>();
+
 const backdrop = title(),
   floor = terrain();
 export const settings = {
@@ -29,7 +72,10 @@ export function unlock() {
   }
 }
 export function effect(a: Point, b: Point, k: number, r = 0, label = "") {
-  if (!settings.numbers && Number(label) > 0) return;
+  if (Number(label) > 0) {
+    flashes.set(a, clock + 0.09);
+    if (!settings.numbers) return;
+  }
   if (effects.length < (settings.particles ? 120 : 32))
     effects.push({
       x: a.x,
@@ -70,6 +116,7 @@ export function render(
   ghost?: Point,
   kind = -1,
   low = false,
+  alpha = 1,
 ) {
   const W = c.canvas.width,
     H = c.canvas.height,
@@ -98,12 +145,20 @@ export function render(
     c.restore();
     return;
   }
+  clock += dt;
+  const frame = Math.floor(clock * 10) % 8,
+    pulse = Math.sin(clock * 4);
+  const old = previous.get(g.hero);
+  walking = !!old && (old.x !== g.hero.x || old.y !== g.hero.y);
+  if (old && old.x !== g.hero.x) facing = g.hero.x > old.x ? 1 : -1;
+  const hx = g.hero.x + ((old?.x ?? g.hero.x) - g.hero.x) * (1 - alpha);
+  const hy = g.hero.y + ((old?.y ?? g.hero.y) - g.hero.y) * (1 - alpha);
   const z = (camera.z = Math.min(
     1.55,
     Math.max(0.74, Math.min(W / 600, H / 490)),
   ));
-  camera.x = W / 2 - g.hero.x * z;
-  camera.y = H / 2 - g.hero.y * z;
+  camera.x = W / 2 - hx * z;
+  camera.y = H / 2 - hy * z;
   c.translate(
     Math.round(camera.x + Math.sin(performance.now()) * shake),
     Math.round(camera.y),
@@ -126,17 +181,22 @@ export function render(
     c.fillStyle = color;
     c.fillText(s, p.x, p.y);
   }
-  circle(home, 49, "#66ebcb80");
-  for (const x of [-32, 0, 32]) {
-    const h = x ? 32 : 55;
-    b(x - 14, 25 - h, 28, h + 6, "#131728");
-    b(x - 12, 22 - h, 24, h, "#697691");
-    b(x, 22 - h, 12, h, "#425169");
-    for (let j = -1; j <= 1; j++) b(x + j * 10 - 4, 16 - h, 8, 11, "#abb2bd");
-    b(x - 4, 33 - h, 8, 14, "#75fce1");
+  if (!low && settings.particles) {
+    for (let j = 0; j < 185; j++) {
+      const x = ((j * 319) % 1601) - 800 + Math.sin(j + clock * 0.75) * 10,
+        y = ((j * 113 + 1600 - ((clock * 9) % 1600)) % 1600) - 800;
+      b(x, y, 2, 2, Math.sin(clock * 2 + j) > 0.5 ? "#ffdf83aa" : "#93ffc044");
+    }
   }
-  for (let i = -8; i <= 8; i++)
-    b(-9 + Math.abs(i), -49 + i * 1.5, 18 - Math.abs(i) * 2, 2, "#79ffdc");
+  c.drawImage(glows[4], -82, -96, 164, 160);
+  c.drawImage(fort[frame], -68, -86, 136, 148);
+  c.drawImage(glows[4], -29, -98 + pulse * 3, 58, 58);
+  for (const x of [-23, 23]) {
+    b(x - 3, 9, 6, 12, "#23152b");
+    b(x - 3, 3 + pulse * 2, 6, 9, "#ff7232");
+    b(x - 1, 6, 3, 6, "#fff6ae");
+    c.drawImage(glows[1], x - 22, -14, 44, 44);
+  }
   b(-28, 32, 56, 5, "#111323");
   b(-28, 32, (56 * Math.max(0, g.keep)) / 500, 4, "#80ebcf");
   for (const p of g.drops) {
@@ -148,10 +208,31 @@ export function render(
       "#61dbff",
       "#ed77ff",
     ][p.k];
-    b(p.x - 5, p.y - 5, 10, 10, "#0f1127");
-    b(p.x - 4, p.y - 4, 8, 8, color);
-    if (!p.k) b(p.x - 2, p.y - 6, 4, 12, color);
-    if (p.k > 1) text(p, ["", "", "+", "!", "»", "✦"][p.k], color);
+    const o = previous.get(p),
+      x = p.x + ((o?.x ?? p.x) - p.x) * (1 - alpha),
+      y =
+        p.y +
+        ((o?.y ?? p.y) - p.y) * (1 - alpha) +
+        Math.sin(clock * 5 + p.x) * (p.pullTime ? 0 : 2);
+    if (p.pullTime && o && !low) {
+      c.strokeStyle = color + "99";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + (o.x - p.x) * 1.4, y + (o.y - p.y) * 1.4);
+      c.stroke();
+    }
+    if (!low) c.drawImage(glows[p.k === 0 ? 4 : 0], x - 14, y - 14, 28, 28);
+    if (p.k < 2) {
+      const w = p.k === 0 ? 5 : 3 + Math.abs(Math.cos(clock * 4 + p.y)) * 3;
+      b(x - w - 1, y - 5, 2 * w + 2, 10, "#10182a");
+      b(x - w, y - 4, 2 * w, 8, color);
+      b(x - w * 0.5, y - 6, w, 12, color);
+      b(x - w * 0.5, y - 4, 2, 5, "#fff9bf");
+    } else {
+      b(x - 9, y - 10, 18, 18, "#101429");
+      text({ x, y: y + 4 }, ["", "", "+", "!", "»", "✦"][p.k], color);
+    }
   }
   if (ghost || focus) {
     const p = ghost ?? focus!;
@@ -159,12 +240,33 @@ export function render(
     circle(p, 29, focus || g.valid(p) ? "#76ffb4" : "#ff5353");
   }
   for (const t of g.towers) {
-    c.drawImage(art[t.k], t.x - 30, t.y - 30, 60, 60);
+    let motion = recoil.get(t);
+    if (!motion) {
+      motion = { cd: t.cd, shot: -1 };
+      recoil.set(t, motion);
+    }
+    if (t.cd > motion.cd && t.cd > 0.1) motion.shot = clock;
+    motion.cd = t.cd;
+    const kick = Math.max(0, 1 - (clock - motion.shot) * 6);
+    const size = 68 + t.l * 5;
+    if (!low) c.drawImage(glows[t.k], t.x - 40, t.y - 48, 80, 80);
+    c.drawImage(
+      turrets[t.l - 1][t.k][frame],
+      t.x - size / 2,
+      t.y - size / 2 - 6 + kick * 7,
+      size,
+      size - kick * 7,
+    );
+    if (kick > 0) {
+      c.globalAlpha = kick;
+      c.drawImage(glows[t.k], t.x - 38, t.y - 60, 76, 76);
+      c.globalAlpha = 1;
+    }
     for (let i = 0; i < t.l; i++) b(t.x - 7 + i * 6, t.y + 17, 4, 4, "#fff7bc");
   }
   if (ghost) {
     c.globalAlpha = 0.55;
-    c.drawImage(art[kind], ghost.x - 30, ghost.y - 30, 60, 60);
+    c.drawImage(art[kind], ghost.x - 36, ghost.y - 42, 73, 73);
     c.globalAlpha = 1;
   }
   for (const m of g.mobs) {
@@ -173,14 +275,19 @@ export function render(
       Math.abs(m.y - g.hero.y) > H / z / 2 + 60
     )
       continue;
-    const size = m.k === 5 ? 126 : m.elite ? 76 : 54;
-    c.drawImage(
-      art[7 + m.k],
-      Math.round(m.x - size / 2),
-      Math.round(m.y - size / 2) + (low ? 0 : Math.sin(m.cd * 12) * 2),
-      size,
-      size,
-    );
+    const size = m.k === 5 ? 124 : m.elite ? 75 : [44, 48, 62, 54, 52][m.k];
+    const o = previous.get(m),
+      blend = o?.id === m.id ? 1 - alpha : 0;
+    const x = m.x + ((o?.x ?? m.x) - m.x) * blend,
+      y = m.y + ((o?.y ?? m.y) - m.y) * blend;
+    const f =
+      m.ice > 0 || m.stun > 0
+        ? 0
+        : (Math.floor(clock * (m.k === 1 ? 16 : 10)) + m.id) % 8;
+    c.drawImage(frames[7 + m.k][f], x - size / 2, y - size / 2, size, size);
+    if ((flashes.get(m) ?? 0) > clock)
+      c.drawImage(glows[6], x - size / 2, y - size / 2, size, size);
+    if (m.ice > 0) circle(m, size * 0.38, "#8eebff");
     if (m.elite || m.ice > 0 || m.stun > 0 || m.slow > 0)
       text(
         { x: m.x, y: m.y - 16 },
@@ -193,12 +300,43 @@ export function render(
     circle(g.warning, (95 * g.warning.time) / 1.6, "#ffb758");
     text({ x: g.warning.x, y: g.warning.y - 45 }, "MOVE!", "#fff4c1");
   }
-  const h = g.hero;
-  circle(h, 20, "#85ffce99");
-  c.drawImage(art[6], h.x - 32, h.y - 32, 64, 64);
+  c.save();
+  c.translate(hx, hy);
+  c.scale(facing, 1);
+  c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
+  c.drawImage(
+    (walking ? frames[6] : idle)[walking ? Math.floor(clock * 15) % 8 : frame],
+    -36,
+    -36,
+    72,
+    72,
+  );
+  c.restore();
   for (const a of g.shots) {
-    b(a.x - 5, a.y - 4, 10, 8, weapons[a.k].color);
-    b(a.x - 2, a.y - 2, 4, 4, "white");
+    const o = previous.get(a),
+      target = g.byId.get(a.target);
+    const x = a.x + ((o?.x ?? a.x) - a.x) * (1 - alpha),
+      y = a.y + ((o?.y ?? a.y) - a.y) * (1 - alpha);
+    c.save();
+    c.translate(x, y);
+    if (target) c.rotate(Math.atan2(target.y - y, target.x - x));
+    const color = weapons[a.k].color;
+    if (!low) c.drawImage(glows[a.k], -20, -20, 40, 40);
+    b(-26, -1, 21, 3, color + "66");
+    b(-16, -2, 15, 4, color);
+    if (a.k === 1) {
+      b(-6, -6, 12, 12, "#131529");
+      b(-4, -5, 7, 3, color);
+      b(-1, -2, 4, 4, "#fff");
+    } else if (a.k === 3) {
+      b(-9, -4, 12, 8, "#e1eafa");
+      b(3, -3, 5, 6, color);
+      b(-17, -3, 7, 6, "#ff982b");
+    } else {
+      b(-6, -3, 10, 6, color);
+      b(-5, -1, 12, 2, "#fff");
+    }
+    c.restore();
   }
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i],
@@ -208,21 +346,72 @@ export function render(
       continue;
     }
     c.globalAlpha = Math.min(1, e.t * 4);
+    if (e.label === "Heal" && e.k === 4 && e.r === 115) {
+      // Support casts can coincide. Use rising crosses instead of stacked blast rings.
+      for (let j = -1; j <= 1; j++) {
+        const x = e.x + j * 21,
+          y = e.y - 50 + e.t * 100 - Math.abs(j) * 11;
+        b(x - 5, y - 2, 11, 4, "#b5f36b");
+        b(x - 2, y - 5, 4, 11, "#b5f36b");
+      }
+      continue;
+    }
+    if (e.r === 17 && !e.label && settings.particles && !low) {
+      const age = 0.42 - e.t;
+      for (let j = 0; j < 7; j++) {
+        const x = e.x + Math.cos(j * 4.5) * age * 74,
+          y = e.y + Math.sin(j * 4.5) * age * 68 - 90 * age + 280 * age * age;
+        b(x, y, 4, 4, j % 2 ? "#ff6762" : "#ffd889");
+      }
+      continue;
+    }
     if (e.r) {
       const r = e.r * (1 - e.t * 1.8);
-      circle(e, r, color);
+      const life = 1 - e.t / 0.42;
+      if (!low) {
+        const radius = e.r * (0.65 + life * 0.55);
+        c.drawImage(
+          glows[e.k],
+          e.x - radius,
+          e.y - radius,
+          radius * 2,
+          radius * 2,
+        );
+      }
+      circle(e, e.k === 5 ? e.r * (1 - life) : r, color);
+      if (e.r > 50 && life < 0.4) circle(e, r * 0.68, "#fff4ba");
+      if (settings.particles && !low && e.r > 50) {
+        for (let j = 0; j < 13; j++) {
+          const angle = j * 2.4 + life * (e.k === 5 ? 3 : 0.1);
+          const reach =
+            (e.k === 5 ? 1 - life : Math.sqrt(life)) *
+            (0.6 + (j % 4) * 0.15) *
+            e.r;
+          const x = e.x + Math.cos(angle) * reach,
+            y = e.y + Math.sin(angle) * reach;
+          const size = 2 + 10 * (1 - life);
+          b(x - size / 2, y - size / 2, size, size, color);
+          b(x - size / 4, y - size / 4, size * 0.5, size * 0.5, "#fff5bc");
+        }
+      }
       if (settings.particles && !low)
         for (let j = 0; j < 9; j++)
           b(e.x + Math.cos(j * 7) * r, e.y + Math.sin(j * 7) * r, 4, 4, color);
     } else if (!e.label) {
       c.strokeStyle = color;
+      c.lineWidth = 5;
       c.beginPath();
       c.moveTo(e.x, e.y);
       for (let j = 1; j <= 6; j++)
         c.lineTo(
-          e.x + ((e.end.x - e.x) * j) / 6 + (j % 2 ? 10 : 0),
+          e.x +
+            ((e.end.x - e.x) * j) / 6 +
+            (j === 6 ? 0 : Math.sin(j * 13 + clock * 58) * 13),
           e.y + ((e.end.y - e.y) * j) / 6,
         );
+      c.stroke();
+      c.lineWidth = 2;
+      c.strokeStyle = "white";
       c.stroke();
     }
     if (e.label) text({ x: e.x, y: e.y - 60 + e.t * 80 }, e.label, color);
@@ -244,5 +433,5 @@ export function render(
   for (const m of g.mobs) dot(m, "#ff6367", m.k === 5 ? 7 : 2);
   for (const t of g.towers) dot(t, "#ffd173", 3);
   dot(home, "white", 6);
-  dot(h, "#43ffc1", 5);
+  dot(g.hero, "#43ffc1", 5);
 }

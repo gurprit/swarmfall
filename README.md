@@ -91,3 +91,7 @@ These results establish no physical Android FPS claim. Closely packed enemies ma
 1. Profile rendered frame times and input on mid-range Android devices. Validate safe areas, suspend/resume and portrait layouts in Capacitor.
 2. Playtest late waves, balance card stacking and expand boss patterns. Add branching evolutions and a combat event registry for new elements.
 3. Add versioned save migrations, accessibility controls, replay fixtures and extended endless-mode soak tests.
+
+## Visual update 0.2
+
+The renderer interpolates previous and current simulation positions at display refresh, while gameplay stays at 30 ticks per second. Eight cached frames per character animate movement, idle poses, banners and weapon cores. Tower tiers have distinct trim and active lights. Per-shot recoil, pickup trails, hit flashes and particles are presentation-only. Low frame rates reduce decorative effects. The mobile layout and camera continue to use the measured viewport. The new sprites have no effect on placement distances or hit detection.

@@ -2,7 +2,15 @@ import Phaser from "phaser";
 import "./style.css";
 import { Game, Point, Tower, dist } from "./game";
 import { weapons, upgrades } from "./data";
-import { art, camera, effect, render, settings, unlock } from "./render";
+import {
+  art,
+  camera,
+  effect,
+  render,
+  settings,
+  snapshot,
+  unlock,
+} from "./render";
 const main = document.querySelector("main")!,
   debug = new URLSearchParams(location.search).has("debug");
 const el = (id: string) => document.getElementById(id)!;
@@ -35,7 +43,7 @@ function menu() {
     (localStorage.run && !debug
       ? '<button id="continue">CONTINUE</button>'
       : "") +
-    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.1 &nbsp; / &nbsp; ' +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.2 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : localStorage.best
@@ -372,8 +380,10 @@ window.onblur = () => {
 window.onpagehide = save;
 class Arena extends Phaser.Scene {
   acc = 0;
+  elapsed = 0;
   update(_: number, ms: number) {
     const dt = Math.min(ms / 1000, 0.12);
+    this.elapsed = paused ? 0 : dt;
     fps = 0.95 * fps + 0.05 / (dt || 0.016);
     const g = game;
     if (g && !paused && (g.phase === "fight" || g.phase === "prep")) {
@@ -382,6 +392,7 @@ class Arena extends Phaser.Scene {
       while (this.acc >= 1 / 30) {
         const before: Game["phase"] = g.phase,
           cash = g.cash;
+        snapshot(g);
         g.tick(
           1 / 30,
           joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
@@ -418,11 +429,12 @@ class Arena extends Phaser.Scene {
       render(
         this.game.canvas.getContext("2d")!,
         game,
-        0.016,
+        this.elapsed,
         focus,
         ghost,
         kind,
         fps < 42,
+        Math.min(1, this.acc * 30),
       ),
     );
   }

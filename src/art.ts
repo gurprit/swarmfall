@@ -194,138 +194,250 @@ export function terrain() {
         b(x, y, 9, 1, "#425362");
       }
     }
+  // Mossy masonry, fern clusters and small patches of luminous flowers.
+  for (let i = 0; i < 490; i++) {
+    const x = rnd() * 850,
+      y = rnd() * 850;
+    if (Math.hypot(x - 425, y - 425) < 60) continue;
+    const stone = i % 6 === 0;
+    for (let j = 0; j < 9; j++) {
+      const a = x + 16 * rnd(),
+        d = y + 9 * rnd(),
+        h = 2 + rnd() * 4;
+      b(a - 2, d, 6, 2, "#112635");
+      if (stone) {
+        b(a, d - h, 5, h, "#283b46");
+        b(a, d - h, 4, 1, "#536069");
+        b(a + 4, d - h + 1, 1, h, "#172937");
+      } else {
+        b(a, d - h, 2, h, "#204742");
+        b(a - 1, d - h, 2, 2, "#39705a");
+        b(a + 2, d - h + 1, 1, 2, "#528465");
+        if (j % 3 === 0 && i % 4 === 0)
+          b(a, d - h - 1, 2, 2, i % 8 ? "#bb8752" : "#69a89b");
+      }
+    }
+  }
+  for (let i = 0; i < 190; i++) {
+    const x = rnd() * 850,
+      y = rnd() * 850;
+    if (Math.min(x, y, 850 - x, 850 - y) > 55) continue;
+    for (let j = 0; j < 23; j++) {
+      const w = 1 + (j % 8) + j * 0.25;
+      b(x - w, y + j, 2 * w, 3, "#0b202d");
+      b(x - w, y + j, 1.45 * w, 2, "#17403d");
+      b(x - w, y + j, 3, 1, "#326154");
+    }
+  }
+  const shade = c.createRadialGradient(425, 425, 245, 425, 425, 460);
+  shade.addColorStop(0, "#0b102000");
+  shade.addColorStop(1, "#070b22cc");
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 850, 850);
   return c.canvas;
 }
-const patterns = [
-  [
-    "..y.....y..",
-    "..yyy.yyy..",
-    "..ywwwwwy..",
-    "...kkkkk...",
-    "..ywwwwwy..",
-    "..y.....y..",
-  ],
-  [
-    "....yww...",
-    "...yy.....",
-    "..kkkkkk..",
-    ".kwwyyyyk.",
-    "kyyyyyyyyk",
-    "kyyyyyyyyk",
-    ".kkkkkkkk.",
-  ],
-  [
-    "....w....",
-    "...ywy...",
-    "..ywwwy..",
-    "...ywy...",
-    "..kkkkk..",
-    ".yyyyyyy.",
-    "...www...",
-    ".yyyyyyy.",
-  ],
-  [
-    "....w....",
-    "...ywy...",
-    "..yywyy..",
-    "..ywwwy..",
-    "..ywwwy..",
-    ".yyyyyyy.",
-    "yy.kkk.yy",
-    "...ywy...",
-  ],
-  [
-    "....y....",
-    ".y..w..y.",
-    "..ywwwy..",
-    "yywwwwwyy",
-    "..ywwwy..",
-    ".y..w..y.",
-    "....y....",
-  ],
-  [
-    "..yyyyy..",
-    ".yw...wy.",
-    "yy.....yy",
-    "y..ywy..y",
-    "yy.....yy",
-    ".yw...wy.",
-    "..yyyyy..",
-  ],
-  [
-    "...yyyy..",
-    "..ywwwyy.",
-    "..ykkkkk.",
-    "..ykykyk.",
-    ".yyyyyyy.",
-    "yy.www.yw",
-    "y.ywwwy.w",
-    "..kk.kk..",
-  ],
-  ["y.....y", ".yyyyy.", "yykwkyy", "y.yyy.y", ".y...y."],
-  ["y......y", "yy....yy", ".yyyyyy.", "..ywwy..", "...yy...", "...yy..."],
-  [
-    "yy.....yy",
-    "yyyyyyyyy",
-    "yykwwwkyy",
-    "yyyyyyyyy",
-    ".yy...yy.",
-    "yyy...yyy",
-  ],
-  [
-    "..wwwww..",
-    ".wyyyyyw.",
-    "yykkkkkyy",
-    "yyywwwyyy",
-    ".yyyyyyy.",
-    "..yy.yy..",
-  ],
-  ["...y...", "..yyy..", ".yywyy.", "yywwwyy", "..ywy..", ".yy.yy.", "y.....y"],
-  [
-    "y...w...y",
-    "yy.ywy.yy",
-    "yyyyyyyyy",
-    "yykkkkkyy",
-    "yyywwwyyy",
-    "kyyyyyyyk",
-    "yy.yyy.yy",
-    "yy.....yy",
-  ],
-];
-export function sprite(i: number) {
-  const c = surface(20, 20),
+
+const ink = "#100f23",
+  light = "#fff7ce",
+  brass = "#eeb25b",
+  steel = "#92a6bf",
+  slate = "#47536d",
+  mint = "#27e5bf";
+const dyes = ["#f84e65", "#ff883d", "#d34564", "#b196e7", "#b2dc59", "#ff513c"];
+export function sprite(i: number, f = 0, level = 1, running = true) {
+  const c = surface(26, 26),
     b = paint(c),
-    color =
-      weapons[i]?.color ??
-      ["#f65a63", "#ff9b4b", "#ca456d", "#b8a2ca", "#9ace54", "#ff424f"][i - 7];
-  if (i < 6) {
-    b(3, 11, 14, 8, "#121424");
-    b(4, 12, 12, 5, "#607084");
-    b(5, 14, 10, 2, color);
+    t = (f * Math.PI) / 4,
+    lift = Math.round(Math.sin(t)),
+    color = i < 6 ? weapons[i].color : i === 6 ? mint : dyes[i - 7];
+  function plate(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    col: string,
+    shine = light,
+  ) {
+    b(x - 1, y - 1, w + 2, h + 2, ink);
+    b(x, y, w, h, col);
+    b(x, y, w - 1, 1, shine);
+    b(x + w - 2, y + 1, 2, h - 1, "#22163466");
+    b(x, y + h - 1, w, 1, "#20132c77");
   }
-  const rows = patterns[i];
-  for (const outline of [true, false])
-    rows.forEach((row, y) =>
-      [...row].forEach((ch, x) => {
-        if (ch === ".") return;
-        const a = x + Math.floor((20 - row.length) / 2),
-          d = y + (i < 6 ? 4 : 6);
-        if (outline) b(a - 1, d - 1, 3, 3, "#0c0e20");
-        else
-          b(
-            a,
-            d,
-            1,
-            1,
-            ch === "w"
-              ? "#fff4d1"
-              : ch === "k"
-                ? "#201b33"
-                : i === 6 && y > 3
-                  ? "#27e5bf"
-                  : color,
-          );
-      }),
-    );
+  b(5, 21, 16, 2, "#060c1aa0");
+  b(8, 23, 10, 1, "#060c1a70");
+  if (i < 6) {
+    plate(5, 18, 16, 4, slate, steel);
+    plate(7, 12, 12, 7, slate, steel);
+    for (let j = 0; j < 3; j++) b(9 + j * 3, 14, 2, 4, j < level ? color : ink);
+    for (const x of [5, 18]) {
+      plate(x, 15 - level, 3, 6 + level, level === 3 ? brass : steel);
+      if (level > 1) plate(x, 12 - level, 3, 3, color);
+    }
+    plate(5, 11, 16, 3, brass);
+    if (i === 0) {
+      for (let j = -7; j <= 7; j++) {
+        const y = 5 + Math.floor((j * j) / 10);
+        b(j + 12, y - 1, 3, 4, ink);
+        b(j + 13, y, 1, 2, color);
+        b(j + 13, 10, 1, 1, light);
+      }
+      plate(12, 3, 3, 9, brass);
+      b(13, 1, 1, 8, light);
+      b(11, 3, 5, 1, light);
+    } else if (i === 1) {
+      plate(8, 6, 10, 6, slate, steel);
+      plate(6, 4, 14, 5, steel);
+      b(7, 5, 12, 2, ink);
+      b(9, 6, 8, 1, color);
+      b(10 + lift, 2, 2, 2, brass);
+      b(15, 1 - lift, 1, 1, light);
+    } else if (i === 2) {
+      b(11, 5, 4, 7, color);
+      for (let j = 0; j < 3; j++)
+        plate(7 + j, 10 - j * 3, 12 - 2 * j, 2, slate, color);
+      plate(11, 1 + lift, 4, 4, color);
+    } else if (i === 3) {
+      for (const x of [7, 14]) {
+        plate(x, 5, 5, 7, steel);
+        b(x, 5, 5, 3, color);
+        b(x + 1, 3, 3, 2, color);
+        b(x + 2, 2, 1, 4, light);
+        b(x + 1, 10, 3, 1, ink);
+      }
+    } else {
+      for (let j = 0; j < 8; j++) {
+        const a = (j * Math.PI) / 4 + t / 4,
+          r = i === 4 ? 6 : 7,
+          x = 12 + r * Math.cos(a),
+          y = 6 + 5 * Math.sin(a);
+        b(x - 1, y - 1, 4, 4, ink);
+        b(x, y, 2, 2, color);
+      }
+      for (let j = -4; j <= 4; j++) {
+        const w = 4 - Math.abs(j);
+        b(12 - w, 6 + j, 2 * w + 2, 1, color);
+        b(13 - w, 6 + j, w + 1, 1, i === 4 ? light : ink);
+      }
+    }
+    return c.canvas;
+  }
+  const step = running ? Math.round(2 * Math.sin(t)) : 0;
+  for (const side of [-1, 1]) {
+    const x = side === 1 ? 14 : 8;
+    plate(x, 18 + side * step, 4, 4, slate, steel);
+  }
+  c.translate(0, running ? -Math.abs(step) : Math.min(0, lift));
+  if (i === 6) {
+    for (let j = 0; j < 11; j++) {
+      const y = 13 + Math.sin(t + j * 0.6) * 1.6 + j * 0.22;
+      b(11 - j, y, 1, 5, "#932f3a");
+      b(11 - j, y, 1, 2, "#ff792f");
+    }
+    plate(8, 12, 10, 7, "#187676", mint);
+    plate(8, 16, 10, 2, brass);
+    plate(7, 5, 12, 9, "#1cae9e", mint);
+    plate(9, 3, 8, 4, mint);
+    b(8, 8, 11, 5, ink);
+    b(10, 9, 2, 3, light);
+    b(15, 9, 2, 3, light);
+    b(7, 13, 12, 2, "#ff8c41");
+    b(9, 13, 4, 1, light);
+    plate(5, 14 - step, 4, 4, steel);
+    plate(18, 14 + step, 4, 4, brass);
+    b(21, 8 + step, 2, 10, ink);
+    plate(20, 7 + step, 4, 5, mint);
+    b(21, 6 + step, 2, 4, light);
+  } else {
+    const big = i === 9 || i === 12;
+    if (i === 7 || i === 8 || i === 11) {
+      for (const side of [-1, 1])
+        for (let j = 0; j < 9; j++) {
+          const y = 11 - j * (i === 8 ? 0.95 : 0.35) + Math.sin(t) * j * 0.45;
+          b(12 + side * (5 + j), y, 2, 7 - j * 0.46, ink);
+          b(12 + side * (5 + j), y + 1, 2, 4 - j * 0.38, color);
+        }
+    }
+    plate(8, 11, 10, 8, color);
+    b(11, 15, 4, 2, brass);
+    if (big || i === 10) {
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? 2 : 18;
+        plate(x, 10, 6, 6, color);
+        plate(x + 1, 15 + step * side, 4, 5, slate, color);
+      }
+    }
+    plate(big ? 6 : 7, 6, big ? 14 : 12, 9, color);
+    if (i === 10 || i === 12) {
+      plate(7, 4, 12, 5, slate, steel);
+      b(12, 3, 2, 8, brass);
+    }
+    if (i === 11) {
+      b(10, 3, 6, 2, color);
+      b(12, 1, 2, 6, light);
+    }
+    if (i !== 8 && i !== 11)
+      for (const side of [-1, 1])
+        for (let j = 0; j < 5; j++) {
+          const x = 12 + side * (4 + j);
+          b(x - 1, 7 - j, 4, 4, ink);
+          b(x, 7 - j, 2, 2, i === 12 ? brass : color);
+        }
+    b(8, 9, 10, 4, ink);
+    b(9, 10, 3, 2, light);
+    b(14, 10, 3, 2, light);
+    b(10, 13, 1, 2, light);
+    b(15, 13, 1, 2, light);
+    if (i === 10) plate(13, 13, 7, 7, slate, steel);
+    if (i === 8) b(11, 5, 4, 3, brass);
+  }
+  return c.canvas;
+}
+
+export function citadel(f: number) {
+  const c = surface(68, 74),
+    b = paint(c),
+    t = (f * Math.PI) / 4;
+  b(4, 59, 60, 6, "#091127aa");
+  for (const x of [34, 13, 55]) {
+    const y = x === 34 ? 20 : 37;
+    b(x - 10, y, 20, 63 - y, ink);
+    for (let j = y; j < 59; j += 4)
+      for (let k = -8; k < 8; k += 4) {
+        b(x + k, j, 4, 4, k < 0 ? "#7d90ac" : "#4e5979");
+        b(x + k, j, 3, 1, k < 0 ? "#a9bfcd" : "#6a7995");
+        b(x + k, j + 3, 4, 1, "#323955");
+      }
+    for (let j = 0; j < 12; j++) {
+      b(x - j, y - 12 + j, 2 * j + 1, 2, ink);
+      b(x - j + 1, y - 11 + j, j, 1, j % 3 ? "#298b8e" : "#63c8bc");
+      b(x + 1, y - 11 + j, j, 1, "#23506b");
+    }
+    b(x - 10, y, 21, 2, brass);
+    if (x !== 34) {
+      b(x, y - 20, 1, 11, brass);
+      for (let j = 0; j < 11; j++) {
+        const a = y - 20 + Math.sin(t - j * 0.5);
+        b(x + j, a, 1, 6 - j * 0.3, "#e04e36");
+        b(x + j, a, 1, 1, "#ffab4a");
+      }
+    }
+    for (const dx of [-4, 3]) {
+      b(x + dx - 1, y + 4, 4, 9, ink);
+      b(x + dx, y + 5, 2, 6, mint);
+    }
+    b(x - 10, 57, 20, 4, slate);
+    b(x - 10, 57, 20, 1, steel);
+  }
+  b(23, 44, 22, 17, slate);
+  b(25, 44, 18, 2, brass);
+  b(28, 46, 12, 15, ink);
+  b(30, 44, 8, 15, ink);
+  for (let i = 0; i < 4; i++) b(29 + i * 3, 47, 1, 10, "#775847");
+  for (let j = -6; j <= 6; j++) {
+    const w = Math.floor((6 - Math.abs(j)) * 0.8);
+    b(33 - w, 9 + j + Math.sin(t) * 2, w * 2 + 2, 1, mint);
+    b(33 - w, 9 + j + Math.sin(t) * 2, w + 1, 1, light);
+  }
   return c.canvas;
 }
