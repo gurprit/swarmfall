@@ -70,3 +70,4 @@ h1{font-size:5vw}.tag{margin:14px 0;font-size:1.1vw}
 .hud{top:1px;padding:2px;font-size:12px;width:auto}
 #tip{top:57px;font-size:12px}
 }
+#pause{width:44px}#pause:after{content:"";display:inline-block;width:5px;height:15px;border-inline:4px solid currentColor}
