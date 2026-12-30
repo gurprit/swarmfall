@@ -1,0 +1,72 @@
+@import '@fontsource/press-start-2p/latin-400.css';
+@import '@fontsource/chakra-petch/latin-700.css';
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#0c0e20;color:#ffefcf;font:bold 17px 'Chakra Petch',sans-serif;overflow:hidden}
+canvas,img{image-rendering:pixelated}
+main,#world,.overlay,.menu{position:fixed;inset:0}
+main{pointer-events:none}
+button,input,.overlay,.menu,.panel,#stick,details{pointer-events:auto}
+button{font:inherit;cursor:pointer;color:inherit;background:#211e36;border:2px solid #675475;border-bottom:4px solid #493852;padding:9px 17px;min-height:46px;box-shadow:0 3px #100d20}
+button:hover,button.active{background:#453150;border-color:#ffbd60}
+button:active{transform:translateY(2px)}
+button:disabled{opacity:.5;cursor:default}
+.gold{background:#ffb441;color:#24142a;border-color:#ffe086;border-bottom-color:#c26425}
+.gold:hover{background:#ffda76}
+.menu{display:flex;flex-direction:column;align-items:center;justify-content:center;width:56%;background:linear-gradient(90deg,#0b0b21ed,#120f25bb 64%,transparent);text-align:center}
+h1,h2,.menu button,.tag,.pixel{font:normal 1em 'Press Start 2P',monospace}
+h1{font-size:min(5.25vw,9vh);letter-spacing:-.06em;margin:0;color:#fff2c6;text-shadow:0 .07em #fca643,0 .15em #ab432a,0 .23em #421733,0 .32em #100e21}
+.tag{color:#ffc766;letter-spacing:.09em;font-size:min(1.18vw,2vh);margin:3.6vh 0 7vh}
+.menu button{width:min(25vw,320px);margin:.7vh 0;font-size:min(1.25vw,2.2vh);height:7.6vh;min-height:40px;position:relative}
+.menu .gold:before,.menu .gold:after{content:'◆';position:absolute;left:8%;top:33%}
+.menu .gold:after{left:auto;right:8%}
+.version{position:fixed;bottom:14px;left:20px;letter-spacing:.18em;font-size:12px;color:#d8b9ad}
+.overlay{background:#07091dbb;display:grid;place-items:center}
+.panel,details,.hud,.dock,.info{background:#111427f5;border:2px solid #514562;box-shadow:0 4px #090a17;padding:12px}
+.panel{width:min(94vw,540px);max-height:95dvh;overflow:auto;text-align:center;padding:20px;touch-action:pan-y}
+.panel *{touch-action:pan-y}
+h2{color:#ffc45b;line-height:1.6}
+.panel button{margin:5px}
+.panel label,.panel .card{display:flex;align-items:center;justify-content:space-between;padding:12px;width:100%;margin:8px 0;text-align:left}
+input{accent-color:#ffbd60}
+input[type=checkbox]{width:22px;height:22px}
+.hud,.dock,.info,#start,#tip{position:absolute;left:50%;transform:translateX(-50%)}
+.hud,.dock{display:flex;align-items:center;gap:6px;padding:6px;white-space:nowrap}
+.hud{top:6px;font-size:15px;gap:14px}
+.hud button{padding:8px}
+meter{display:block;width:90px;height:13px;accent-color:#64f4c2}
+b,#scrap{color:#ffc363}
+.dock{bottom:8px}
+.dock button{font-size:14px;padding:0 5px 3px;width:84px}
+.dock img{display:block;margin:auto;width:42px}
+#start,.info{bottom:106px}
+.info{text-align:center;font-size:15px;width:max-content;max-width:96vw}
+.info button{margin:5px 3px 0}
+#tip{top:85px;text-align:center;background:#151328ee;padding:8px;width:max-content;max-width:75vw}
+#tip:empty,.info:empty{display:none}
+#stick{display:none;position:absolute;bottom:105px;left:20px;width:102px;height:102px;border-radius:50%;background:#14132d88;border:2px solid #fff6}
+#stick i{position:absolute;inset:27%;border-radius:50%;background:#fff8}
+details{position:absolute;left:0;top:70px;font-size:13px}
+details input{width:75px}
+@media(pointer:coarse){#stick{display:block}}
+@media(max-width:700px){
+.menu{width:100%;justify-content:flex-end;padding-bottom:11vh;background:linear-gradient(transparent 15%,#100e21ae 54%,#100e21 95%)}
+h1{font-size:9.4vw}.tag{font-size:2.1vw;margin:24px 0 5vh}.menu button{width:65%;font-size:14px;height:56px}
+.hud,.dock{gap:3px;width:99%;justify-content:space-around;font-size:12px}
+.dock button{font-size:11px;width:16%;padding:0 0 4px;white-space:normal}
+.dock img{width:34px}
+meter{width:14vw}.hud button{padding:4px}
+#tip{top:75px;max-width:64vw;font-size:14px}
+.info{font-size:13px;padding:6px}
+}
+@media(max-height:530px){
+.menu{width:56%;justify-content:center;padding:0;background:#100e2177}
+.menu button{height:41px;width:32vw;padding:4px;font-size:12px}
+h1{font-size:5vw}.tag{margin:14px 0;font-size:1.1vw}
+.version{display:none}
+.dock{bottom:2px;padding:2px;width:auto;left:auto;right:3px;transform:none}
+.dock button{width:68px;font-size:11px}.dock img{width:28px}
+#start,.info{bottom:69px}.info{font-size:12px;padding:4px}
+#stick{bottom:12px;left:8px}
+.hud{top:1px;padding:2px;font-size:12px;width:auto}
+#tip{top:57px;font-size:12px}
+}
