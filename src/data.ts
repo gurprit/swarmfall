@@ -86,7 +86,9 @@ export const upgrades = [
 ];
 export function wave(n: number) {
   return {
-    count: Math.round(30 + 6 * n + 1.45 * n * n),
+    count: Math.round(30 + 6 * n + 1.45 * n * n + Math.max(0, 32 - 3 * n)),
+    pack: Math.min(12, Math.max(3, Math.ceil(n / 2))),
+    opening: n <= 5 ? 9 : 0,
     duration: 36 + Math.min(24, n * 1.5),
     health: 1 + 0.09 * (n - 1) + 0.015 * (n - 1) ** 2,
     boss: n % 10 === 0,

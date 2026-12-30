@@ -337,9 +337,15 @@ window.onpointerdown = (e) => {
     game.phase !== "prep"
   )
     return;
+  const canvas = e.target,
+    bounds = canvas.getBoundingClientRect();
   const p = {
-    x: (e.clientX - camera.x) / camera.z,
-    y: (e.clientY - camera.y) / camera.z,
+    x:
+      (((e.clientX - bounds.left) * canvas.width) / bounds.width - camera.x) /
+      camera.z,
+    y:
+      (((e.clientY - bounds.top) * canvas.height) / bounds.height - camera.y) /
+      camera.z,
   };
   if (kind >= 0) ghost = p;
   else focus = game.towers.find((t) => dist(p, t) < 33);
@@ -396,6 +402,18 @@ class Arena extends Phaser.Scene {
     }
   }
   create() {
+    const world = el("world");
+    const resize = () => {
+      const w = world.clientWidth,
+        h = world.clientHeight;
+      if (!w || !h) return;
+      this.scale.resize(w, h);
+      joy = { x: 0, y: 0 };
+      const knob = document.querySelector<HTMLElement>("#stick i");
+      if (knob) knob.style.transform = "";
+    };
+    new ResizeObserver(resize).observe(world);
+    resize();
     this.game.events.on(Phaser.Core.Events.POST_RENDER, () =>
       render(
         this.game.canvas.getContext("2d")!,
@@ -413,7 +431,12 @@ menu();
 new Phaser.Game({
   type: Phaser.CANVAS,
   parent: "world",
-  scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
+  scale: {
+    mode: Phaser.Scale.NONE,
+    expandParent: false,
+    width: innerWidth,
+    height: innerHeight,
+  },
   scene: Arena,
   pixelArt: true,
   banner: false,

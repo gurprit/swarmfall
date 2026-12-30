@@ -407,3 +407,34 @@ details input {
   height: 15px;
   border-inline: 4px solid currentColor;
 }
+
+#world,
+main {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+}
+#world canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+@media (max-height: 530px) {
+  .dock {
+    max-width: calc(100% - 120px);
+  }
+  .dock button {
+    min-width: 0;
+    white-space: normal;
+  }
+  .dock button b {
+    display: block;
+  }
+  .dock img {
+    width: 23px;
+  }
+  .info,
+  #start {
+    bottom: 78px;
+  }
+}

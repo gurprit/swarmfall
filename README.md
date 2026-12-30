@@ -26,7 +26,7 @@ Choose **How to Play → Play tutorial** for a guided run. Play starts a new sav
 
 Preparation has no timer. Select a tower, tap a location and confirm Build. Tap an existing installation to improve or sell it. All towers are passable so enemies always have a route. Use range overlap to cover the keep. Start Wave discards remaining ground loot.
 
-Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
+All drops accelerate toward you within 145 units, plus 40 per Magnet stack. Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
 
 ### Sandbox
 
@@ -66,11 +66,11 @@ Start with 135 scrap. Each standing tower adds 5 to new build prices. Upgrades c
 | Support |44|40|4|Heals 15% within 115|
 | Colossus |1450|27|28|Summons three runners, charges and marks the defender for 32 damage after 1.6 s|
 
-Wave n fields round(30 + 6n + 1.45n²) enemies over roughly 36 + min(24, 1.5n) seconds, plus cleanup. HP multiplier is 1 + 0.09(n−1) + 0.015(n−1)². Contact damage rises 4.5% of base per wave. Elites from wave 4 have double health and damage. Every tenth wave includes a boss. Normal drop probability tapers toward 155 drops per wave. Clearing grants 40 + 2n scrap. Advancing repairs 45 keep HP and heals 22 player HP. XP needed is 6 + 4 × level.
+Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n² + max(0, 32 − 3n)) enemies over roughly 36 + min(24, 1.5n) seconds, plus cleanup. HP multiplier is 1 + 0.09(n−1) + 0.015(n−1)². Contact damage rises 4.5% of base per wave. Elites from wave 4 have double health and damage. Every tenth wave includes a boss. Normal drop probability tapers toward 155 drops per wave. Clearing grants 40 + 2n scrap. Advancing repairs 45 keep HP and heals 22 player HP. XP needed is 6 + 4 × level.
 
 ## Verification and limitations
 
-17 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Two Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue and restart.
+19 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Three Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement and combat.
 
 ### Performance
 

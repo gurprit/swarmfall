@@ -151,3 +151,28 @@ test("telegraphed boss strike rewards moving", () => {
 test("alternative explosive opening clears the campaign", () => {
   expect(campaign(123, [1, 2, 5, 4, 3, 0]).phase).toBe("won");
 }, 60000);
+test("nearby loot accelerates and continues after save, distant loot waits", () => {
+  const g = new Game(4);
+  g.drops = [
+    { x: 130, y: 80, k: 1 },
+    { x: 200, y: 80, k: 0 },
+  ];
+  g.tick(dt);
+  const x = g.drops[0].x;
+  expect(x).toBeLessThan(130);
+  expect(g.cash).toBe(135);
+  g.tick(dt);
+  expect(x - g.drops[0].x).toBeGreaterThan(130 - x);
+  const copy = Game.load(g.save());
+  for (let i = 0; i < 30; i++) copy.tick(dt, -1);
+  expect(copy.cash).toBe(139);
+  expect(copy.drops).toEqual([{ x: 200, y: 80, k: 0 }]);
+});
+test("opening pressure starts immediately", () => {
+  const g = new Game(7);
+  g.start();
+  g.tick(dt);
+  expect(g.mobs.length).toBe(9);
+  expect(g.left + g.mobs.length).toBe(66);
+  expect(g.mobs.every((m) => Math.hypot(m.x, m.y) < 400)).toBe(true);
+});

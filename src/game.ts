@@ -60,7 +60,7 @@ export class Game {
   towers: Tower[] = [];
   mobs: Mob[] = [];
   shots: Shot[] = [];
-  drops: (Point & { k: number })[] = [];
+  drops: (Point & { k: number; pullTime?: number })[] = [];
   stats: number[] = upgrades.map(() => 0);
   cards: { i: number; tier: number }[] = [];
   warning?: Point & { time: number };
@@ -298,10 +298,17 @@ export class Game {
     this.hp = Math.min(100, this.hp + 22);
     this.keep = Math.min(500, this.keep + 45);
   }
-  collect() {
+  collect(dt: number) {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const p = this.drops[i];
-      if (dist(this.hero, p) > 85 + this.stats[4] * 40) continue;
+      if (
+        p.pullTime === undefined &&
+        dist(this.hero, p) > 145 + this.stats[4] * 40
+      )
+        continue;
+      p.pullTime = (p.pullTime ?? 0) + dt;
+      move(p, this.hero, dt * Math.min(900, 170 + 1550 * p.pullTime));
+      if (dist(this.hero, p) > 12) continue;
       this.drops.splice(i, 1);
       if (p.k === 0) this.xp++;
       if (p.k === 1) this.cash += Math.round(4 + this.stats[10]);
@@ -326,14 +333,14 @@ export class Game {
         Math.max(1, Math.hypot(x, y));
     h.x = clamp(h.x + x * f);
     h.y = clamp(h.y + y * f);
-    this.collect();
+    this.collect(dt);
     if (this.phase === "prep") return;
     this.speed -= dt;
     this.power -= dt;
     const w = wave(this.n);
     this.timer -= dt;
     while (this.left && this.timer <= 0) {
-      this.spawn(
+      const m = this.spawn(
         w.boss && this.left === w.count
           ? 5
           : this.rng() < 0.52
@@ -342,10 +349,20 @@ export class Game {
         undefined,
         this.n >= 4 && this.rng() < 0.04,
       );
+      const spawned = w.count - this.left + 1;
       this.left--;
-      const pack = Math.min(12, Math.ceil(this.n / 2));
-      if ((w.count - this.left) % pack === 0)
-        this.timer += (pack * w.duration) / w.count;
+      if (spawned <= w.opening) {
+        // Start close enough for immediate action, away from roaming players.
+        const scale = (335 + 25 * (spawned % 3)) / 720;
+        m.x *= scale;
+        m.y *= scale;
+        if (dist(m, h) < 180) {
+          m.x *= -1;
+          m.y *= -1;
+        }
+        if (spawned === w.opening) this.timer += 1;
+      } else if ((spawned - w.opening) % w.pack === 0)
+        this.timer += (w.pack * w.duration) / (w.count - w.opening);
     }
     this.grid.rebuild(this.mobs);
     this.fire(h, dt);

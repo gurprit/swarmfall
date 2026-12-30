@@ -34,3 +34,38 @@ for (const mobile of [false, true])
       await page.close();
     },
   );
+test("rotate while placing towers and fighting", async ({ browser }) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await page.goto(url);
+  await page.tap("#play");
+  await page.tap("#tower0");
+  async function rotate(width: number, height: number) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page
+          .locator("canvas")
+          .evaluate((c) => [
+            (c as HTMLCanvasElement).width,
+            (c as HTMLCanvasElement).height,
+          ]),
+      )
+      .toEqual([width, height]);
+    await expect(page.locator("#stick")).toBeInViewport({ ratio: 1 });
+  }
+  await rotate(844, 390);
+  await page.touchscreen.tap(542, 151);
+  await page.tap("#build", { timeout: 4000 });
+  await expect(page.locator("#scrap")).toContainText("90");
+  await page.tap("#start");
+  await rotate(390, 844);
+  await rotate(667, 375);
+  await page.tap("#pause");
+  await page.tap("#resume");
+  await expect(page.locator("#wave")).toContainText("Wave 1");
+  await page.close();
+});
