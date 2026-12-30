@@ -410,7 +410,7 @@ export function citadel(f: number) {
   return c.canvas;
 }
 
-// A 44px portrait with a separate stride, coat, casting hand and head.
+// A 44px portrait with a separate stride, armour, casting hand and head.
 function defender(frame: number, running: boolean) {
   const c = surface(44, 44),
     b = paint(c),
@@ -425,7 +425,9 @@ function defender(frame: number, running: boolean) {
     wine = "#78213a",
     red = "#bd3934",
     silk = "#f4633e",
-    pink = "#ffc1ac",
+    silver = "#dbf4ff",
+    blue = "#32456a",
+    mid = "#6789b0",
     hair = "#211c29",
     rim = "#0d0c19";
   function patch(x: number, y: number, w: number, h: number, col: string) {
@@ -437,42 +439,64 @@ function defender(frame: number, running: boolean) {
   for (const side of [-1, 1]) {
     const x = side < 0 ? 13 : 23,
       y = 36 + side * stride;
-    patch(x, 31, 6, y - 29, wine);
-    b(x + 1, 31, 2, y - 30, red);
-    patch(x, y, 7, 3, "#673132");
-    b(x + 2, y, 5, 1, "#d17843");
+    patch(x, 31, 6, y - 29, blue);
+    b(x + 1, 32, 3, y - 31, mid);
+    patch(x - 1, y, 8, 4, blue);
+    b(x - 1, y, 8, 1, brass);
+    b(x, y + 1, 5, 2, steel);
+    b(x, y + 1, 3, 1, silver);
   }
   c.translate(0, bounce);
-  // Wind-swept lining and brass-edged lapels.
-  for (let j = 0; j < 12; j++) {
-    const y = 22 + j * 0.42 + Math.sin(phase + j * 0.42) * 1.4;
-    b(14 - j, y, 1, 9 - j * 0.45, "#172142");
-    b(14 - j, y, 1, 2, "#455781");
-    b(14 - j, y + 8 - j * 0.45, 1, 1, brass);
+  // Crimson mantle behind the overlapping breastplate and hip guards.
+  for (let j = 0; j < 14; j++) {
+    const y = 22 + j * 0.55 + Math.sin(phase - j * 0.45) * 1.6;
+    b(14 - j, y, 1, 13 - j * 0.5, wine);
+    b(14 - j, y, 1, 6 - j * 0.23, red);
+    b(14 - j, y + 11 - j * 0.5, 1, 1, silk);
   }
-  patch(11, 22, 19, 12, wine);
-  b(12, 22, 16, 11, red);
-  for (let i = 0; i < 7; i++) {
-    b(13 + i, 25 + i, 15 - 2 * i, 1, pink);
-    b(12 + i, 25 + i, 2, 1, silk);
-    b(27 - i, 25 + i, 2, 1, brass);
-  }
-  b(20, 30, 1, 5, wine);
-  b(21, 30, 1, 1, brass);
-  b(21, 33, 1, 1, brass);
-  b(25, 28, 4, 2, mint);
-  b(26, 27, 2, 4, mint);
-  b(26, 28, 1, 1, light);
+  patch(10, 21, 22, 14, blue);
   for (const side of [-1, 1]) {
-    const x = side < 0 ? 7 : 29,
-      y = side < 0 ? 29 + stride : 26 - stride;
-    patch(x, 22, 5, y - 19, red);
-    b(x, 22, 5, 2, silk);
-    b(x, y - 1, 5, 2, wine);
-    b(x, y, 5, 1, brass);
-    b(x + 1, y - 1, 3, 2, mint);
-    patch(x + 1, y + 2, 4, 3, skin);
-    b(x + 1, y + 2, 3, 1, warm);
+    const left = side < 0;
+    for (let j = 0; j < 10; j++) {
+      const x = left ? 11 + j : 30 - j,
+        y = 23 + Math.floor(j * 0.5);
+      b(x, y, 1, 9, mid);
+      b(x, y, 1, 2, silver);
+      b(x, y + 5, 1, 1, blue);
+      b(x, y + 6, 1, 1, steel);
+      b(x, y + 8, 1, 1, brass);
+    }
+    const hip = left ? 10 : 25;
+    patch(hip, 32, 7, 4, blue);
+    b(hip, 32, 7, 1, silver);
+    b(hip, 33, 5, 2, mid);
+    b(hip, 35, 7, 1, brass);
+    const x = left ? 5 : 30,
+      y = left ? 29 + stride : 27 - stride;
+    patch(x, 23, 6, y - 20, blue);
+    patch(x, y, 6, 5, mid);
+    b(x, y, 6, 1, brass);
+    b(x + 1, y + 1, 4, 1, silver);
+    b(x, y + 3, 6, 1, blue);
+    // Flared pauldrons with gilt rims and inset emeralds.
+    const edge = left ? 2 : 28;
+    for (let j = 0; j < 8; j++) {
+      const inset = [3, 2, 1, 0, 0, 0, 1, 2][j];
+      const w = 12 - inset * 2;
+      b(edge + inset - 1, 19 + j, w + 2, 1, rim);
+      b(
+        edge + inset,
+        19 + j,
+        w,
+        1,
+        [brass, light, silver, steel, mid, blue, brass, rim][j],
+      );
+    }
+    b(edge + 2, 22, 2, 2, silver);
+    patch(edge + 4, 22, 4, 4, brass);
+    b(edge + 5, 22, 2, 5, mint);
+    b(edge + 4, 23, 4, 2, mint);
+    b(edge + 5, 23, 1, 1, light);
   }
   const hand = 27 - stride;
   patch(35, hand - 7, 2, 14, "#a96432");
@@ -486,8 +510,8 @@ function defender(frame: number, running: boolean) {
     b(35 - w, y, 2 + 2 * w, 1, mint);
     b(35 - w, y, 1 + w, 1, light);
   }
-  b(34, hand + 1, 3, 3, warm);
-  b(35, hand + 2, 2, 1, skin);
+  b(34, hand + 1, 3, 3, steel);
+  b(35, hand + 2, 2, 1, blue);
   // Rounded scalp, temples and ears.
   const widths = [
     5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 11, 11, 10, 9, 8,
@@ -507,28 +531,35 @@ function defender(frame: number, running: boolean) {
   b(9, 16, 2, 2, shadow);
   b(13, 11, 6, 1, hair);
   b(25, 11, 5, 1, hair);
-  // The beard tapers below the collar with cool grey streaks.
-  const beard = [11, 11, 11, 11, 10, 10, 9, 8, 7, 5, 3];
+  // Anchor the jaw. Longer locks follow the gait with a delayed wave.
+  const beard = [
+    11, 11, 11, 11, 11, 10, 10, 10, 9, 9, 8, 8, 7, 7, 6, 5, 4, 3, 2, 1,
+  ];
   beard.forEach((w, j) => {
-    const x = 21 - w,
+    const t = Math.max(0, j - 4) / 15;
+    const sway =
+      t * (Math.sin(phase - t * 3) * (running ? 3 : 2) - (running ? 6 : 1));
+    const center = 21 + Math.round(sway),
+      x = center - w,
       y = 18 + j;
-    b(x - 1, y, w * 2 + 2, 1, rim);
-    b(x, y, w * 2, 1, hair);
-    b(x, y, 2, 1, "#403441");
+    b(x - 1, y, 2 * w + 2, 1, rim);
+    b(x, y, 2 * w, 1, hair);
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? x : x + 2 * w - 1;
+      b(edge, y, 1, 1, side < 0 ? "#676579" : "#484559");
+      if (w > 3) {
+        const strand =
+          edge - side * Math.round(w * 0.32 + Math.sin(j * 0.6) * 0.8);
+        b(strand, y, 1, 1, j % 7 < 4 ? "#858191" : "#524d61");
+        b(strand - side, y, 1, 1, "#343144");
+      }
+    }
+    if (j > 5 && w > 2) {
+      b(center + Math.sin(j * 0.65), y, 1, 1, "#504759");
+      b(center - 2, y, 1, 1, rim);
+    }
     if (j < 4) b(14 + j, y, 16 - 2 * j, 1, skin);
   });
-  for (const [x, y, h] of [
-    [12, 20, 3],
-    [14, 23, 2],
-    [17, 25, 2],
-    [19, 24, 2],
-    [24, 25, 2],
-    [27, 22, 3],
-    [29, 21, 2],
-  ]) {
-    b(x, y, 1, h, "#635968");
-    b(x + 1, y + 1, 1, h - 1, "#423d50");
-  }
   b(17, 20, 11, 2, rim);
   b(16, 21, 3, 2, rim);
   b(26, 21, 3, 2, rim);
