@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run tests/game.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "bench": "esbuild tests/bench.ts --bundle --platform=node --outfile=node_modules/.bench.cjs && node node_modules/.bench.cjs"
   },
   "repository": {
     "type": "git",
@@ -25,6 +26,7 @@
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"
   },
   "dependencies": {

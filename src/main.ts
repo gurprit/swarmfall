@@ -1,144 +1,422 @@
-import Phaser from 'phaser'
-import './style.css'
-import {Game,Point,Tower,dist} from './game'
-import {weapons,upgrades} from './data'
-import {art,camera,effect,render,settings,unlock} from './render'
-const main=document.querySelector('main')!,debug=new URLSearchParams(location.search).has('debug')
-const el=(id:string)=>document.getElementById(id)!
-let game:Game|null=null,paused=false,kind=-1,focus:Tower|undefined,ghost:Point|undefined,tutorial=0,joy={x:0,y:0},fps=60,saveTime=0
-const keys=new Set<string>()
-function save(){
- if(!game||debug)return
- if(game.phase==='dead')localStorage.removeItem('run')
- else localStorage.run=game.save()
- localStorage.best=Math.max(game.n,Number(localStorage.best||0))
+import Phaser from "phaser";
+import "./style.css";
+import { Game, Point, Tower, dist } from "./game";
+import { weapons, upgrades } from "./data";
+import { art, camera, effect, render, settings, unlock } from "./render";
+const main = document.querySelector("main")!,
+  debug = new URLSearchParams(location.search).has("debug");
+const el = (id: string) => document.getElementById(id)!;
+let game: Game | null = null,
+  paused = false,
+  kind = -1,
+  focus: Tower | undefined,
+  ghost: Point | undefined,
+  tutorial = 0,
+  joy = { x: 0, y: 0 },
+  fps = 60,
+  saveTime = 0;
+const keys = new Set<string>();
+function save() {
+  if (!game || debug) return;
+  if (game.phase === "dead") localStorage.removeItem("run");
+  else localStorage.run = game.save();
+  localStorage.best = Math.max(game.n, Number(localStorage.best || 0));
 }
-function clear(){kind=-1;focus=ghost=undefined}
-function menu(){
- game=null;paused=false;clear()
- main.innerHTML='<section class="menu"><h1>SWARMFALL</h1><div class="tag">BUILD. UPGRADE. ANNIHILATE.</div><button class="gold" id="play">PLAY</button>'+(localStorage.run&&!debug?'<button id="continue">CONTINUE</button>':'')+'<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.1 &nbsp; / &nbsp; '+(debug?'SANDBOX':localStorage.best?'BEST WAVE '+localStorage.best:'PLAYABLE FOUNDATION')+'</div>'
+function clear() {
+  kind = -1;
+  focus = ghost = undefined;
 }
-function panel(title:string,html:string){
- main.innerHTML='<section class="overlay"><div class="panel"><h2>'+title+'</h2>'+html+'</div></section>'
+function menu() {
+  game = null;
+  paused = false;
+  clear();
+  main.innerHTML =
+    '<section class="menu"><h1>SWARMFALL</h1><div class="tag">BUILD. UPGRADE. ANNIHILATE.</div><button class="gold" id="play">PLAY</button>' +
+    (localStorage.run && !debug
+      ? '<button id="continue">CONTINUE</button>'
+      : "") +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.1 &nbsp; / &nbsp; ' +
+    (debug
+      ? "SANDBOX"
+      : localStorage.best
+        ? "BEST WAVE " + localStorage.best
+        : "PLAYABLE FOUNDATION") +
+    "</div>";
 }
-function options(){
- panel('Settings',(['shake','particles','numbers'] as const).map((k,i)=>'<label>'+['Screen shake','Full particles','Damage numbers'][i]+'<input type="checkbox" id="'+k+'" '+(settings[k]?'checked':'')+'></label>').join('')+'<label>Sound volume<input id="volume" type="range" value="'+settings.volume+'"></label><button id="back">Back</button>')
- for(const k of ['shake','particles','numbers','volume'] as const){
- const input=el(k) as HTMLInputElement
- input.oninput=()=>{if(k==='volume')settings[k]=+input.value;else settings[k]=input.checked;localStorage.settings=JSON.stringify(settings)}
- }
+function panel(title: string, html: string) {
+  main.innerHTML =
+    '<section class="overlay"><div class="panel"><h2>' +
+    title +
+    "</h2>" +
+    html +
+    "</div></section>";
 }
-function pause(){
- if(!game)return
- paused=true;save()
- panel('Paused','<button id="resume" class="gold">Resume</button><button id="settings">Settings</button><button id="restart">Restart</button><button id="menu">Save & quit</button>')
+function options() {
+  panel(
+    "Settings",
+    (["shake", "particles", "numbers"] as const)
+      .map(
+        (k, i) =>
+          "<label>" +
+          ["Screen shake", "Full particles", "Damage numbers"][i] +
+          '<input type="checkbox" id="' +
+          k +
+          '" ' +
+          (settings[k] ? "checked" : "") +
+          "></label>",
+      )
+      .join("") +
+      '<label>Sound volume<input id="volume" type="range" value="' +
+      settings.volume +
+      '"></label><button id="back">Back</button>',
+  );
+  for (const k of ["shake", "particles", "numbers", "volume"] as const) {
+    const input = el(k) as HTMLInputElement;
+    input.oninput = () => {
+      if (k === "volume") settings[k] = +input.value;
+      else settings[k] = input.checked;
+      localStorage.settings = JSON.stringify(settings);
+    };
+  }
 }
-function begin(g:Game,teach=false){
- game=g;g.fx=effect;tutorial=teach?1:0;paused=false;clear();screen()
+function pause() {
+  if (!game) return;
+  paused = true;
+  save();
+  panel(
+    "Paused",
+    '<button id="resume" class="gold">Resume</button><button id="settings">Settings</button><button id="restart">Restart</button><button id="menu">Save & quit</button>',
+  );
 }
-function screen(){
- const g=game!
- joy={x:0,y:0};keys.clear();save()
- if(g.phase==='choose'){
- panel(g.finished?'Wave '+g.n+' clear':'Level '+g.level,g.cards.map(({i,tier},j)=>'<button class="card" id="pick'+j+'">'+upgrades[i]+'<b>'+['','Common','Rare ×2','Legendary ×3'][tier]+'</b></button>').join(''));return
- }
- if(g.phase==='dead'||g.phase==='won'){
- panel(g.phase==='won'?'Victory':g.hp<=0?'Defender fallen':'Stronghold lost','<p>Wave '+g.n+'</p>'+(g.phase==='won'?'<button id="endless" class="gold">Endless mode</button>':'')+'<button id="restart">Restart</button><button id="menu">Title</button>');return
- }
- main.innerHTML='<div class="hud"><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick"><i></i></div>'+(g.phase==='prep'?'<div class="info"></div><button class="gold" id="start">Start Wave</button><div class="dock">'+weapons.slice(0,6).map((w,k)=>'<button id="tower'+k+'" class="'+(kind===k?'active':'')+'"><img src="'+art[k].toDataURL()+'">'+w.name+' <b>'+g.price(k)+'</b></button>').join('')+'</div>':'')+(debug?'<details><summary id="fps">Debug</summary>Wave <input id="wn" type="number" value="'+g.n+'"> Seed <input id="seed" value="'+g.seed+'"><br><button id="warp">Reset</button><button id="rich">+∞</button><button id="spawn">Spawn 100</button><button id="god">God '+g.god+'</button></details>':'')
- const stick=el('stick')
- stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);drag(e)}
- function drag(e:PointerEvent){const r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2,d=Math.max(36,Math.hypot(x,y));joy={x:x/d,y:y/d};stick.querySelector('i')!.style.transform='translate('+joy.x*36+'px,'+joy.y*36+'px)'}
- stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))drag(e)}
- stick.onlostpointercapture=()=>{joy={x:0,y:0};stick.querySelector('i')!.style.transform=''}
- info();hud()
+function begin(g: Game, teach = false) {
+  game = g;
+  g.fx = effect;
+  tutorial = teach ? 1 : 0;
+  paused = false;
+  clear();
+  screen();
 }
-function info(){
- const g=game!,box=document.querySelector('.info')
- if(!box)return
- const t=focus,w=weapons[t?.k??kind]
- el('start').hidden=!!w
- box.innerHTML=w?'<b>'+w.name+(t?' Lv '+t.l:' · '+g.price(kind)+' scrap')+'</b> · '+Math.round(w.d*(1+.65*((t?.l??1)-1)))+' dmg · '+w.time+'s · '+w.r+' range<br>'+w.path+'<br>'+(t?(t.l<3?'<button id="up" '+(g.cash<g.cost(t)?'disabled':'')+'>Upgrade '+g.cost(t)+'</button>':'')+'<button id="sell">Sell '+Math.floor(t.paid*.7)+'</button>':g.cash<g.price(kind)?'Need scrap':!ghost?'Tap terrain':!g.valid(ghost)?'Choose open ground':'<button class="gold" id="build">Build</button>')+'<button id="cancel">Cancel</button>':''
+function screen() {
+  const g = game!;
+  joy = { x: 0, y: 0 };
+  keys.clear();
+  save();
+  if (g.phase === "choose") {
+    panel(
+      g.finished ? "Wave " + g.n + " clear" : "Level " + g.level,
+      g.cards
+        .map(
+          ({ i, tier }, j) =>
+            '<button class="card" id="pick' +
+            j +
+            '">' +
+            upgrades[i] +
+            "<b>" +
+            ["", "Common", "Rare ×2", "Legendary ×3"][tier] +
+            "</b></button>",
+        )
+        .join(""),
+    );
+    return;
+  }
+  if (g.phase === "dead" || g.phase === "won") {
+    panel(
+      g.phase === "won"
+        ? "Victory"
+        : g.hp <= 0
+          ? "Defender fallen"
+          : "Stronghold lost",
+      "<p>Wave " +
+        g.n +
+        "</p>" +
+        (g.phase === "won"
+          ? '<button id="endless" class="gold">Endless mode</button>'
+          : "") +
+        '<button id="restart">Restart</button><button id="menu">Title</button>',
+    );
+    return;
+  }
+  main.innerHTML =
+    '<div class="hud"><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick"><i></i></div>' +
+    (g.phase === "prep"
+      ? '<div class="info"></div><button class="gold" id="start">Start Wave</button><div class="dock">' +
+        weapons
+          .slice(0, 6)
+          .map(
+            (w, k) =>
+              '<button id="tower' +
+              k +
+              '" class="' +
+              (kind === k ? "active" : "") +
+              '"><img src="' +
+              art[k].toDataURL() +
+              '">' +
+              w.name +
+              " <b>" +
+              g.price(k) +
+              "</b></button>",
+          )
+          .join("") +
+        "</div>"
+      : "") +
+    (debug
+      ? '<details><summary id="fps">Debug</summary>Wave <input id="wn" type="number" value="' +
+        g.n +
+        '"> Seed <input id="seed" value="' +
+        g.seed +
+        '"><br><button id="warp">Reset</button><button id="rich">+∞</button><button id="spawn">Spawn 100</button><button id="god">God ' +
+        g.god +
+        "</button></details>"
+      : "");
+  const stick = el("stick");
+  stick.onpointerdown = (e) => {
+    stick.setPointerCapture(e.pointerId);
+    drag(e);
+  };
+  function drag(e: PointerEvent) {
+    const r = stick.getBoundingClientRect(),
+      x = e.clientX - r.x - r.width / 2,
+      y = e.clientY - r.y - r.height / 2,
+      d = Math.max(36, Math.hypot(x, y));
+    joy = { x: x / d, y: y / d };
+    stick.querySelector("i")!.style.transform =
+      "translate(" + joy.x * 36 + "px," + joy.y * 36 + "px)";
+  }
+  stick.onpointermove = (e) => {
+    if (stick.hasPointerCapture(e.pointerId)) drag(e);
+  };
+  stick.onlostpointercapture = () => {
+    joy = { x: 0, y: 0 };
+    stick.querySelector("i")!.style.transform = "";
+  };
+  info();
+  hud();
 }
-function hud(){
- const g=game!
- const bar=(s:string,v:number,max:number)=>s+' '+Math.max(0,Math.ceil(v))+'<meter value="'+Math.max(0,Math.ceil(v))+'" max="'+max+'"></meter>'
- function put(id:string,s:string){const p=el(id);if(p.dataset.v!==s){p.dataset.v=s;p.innerHTML=s}}
- put('hp',bar('HP',g.hp,100));put('base',bar('Keep',g.keep,500));put('wave','Wave '+g.n+'<br>'+ (g.phase==='prep'?'Prepare':g.left+g.mobs.length+' left'));put('xp',bar('Lv '+g.level+' ·',g.xp,g.need));put('scrap','Scrap<br>'+g.cash)
- const boss=g.mobs.find(m=>m.k===5)
- if(tutorial===1&&dist(g.hero,{x:0,y:80})>25)tutorial=2
- if(tutorial===4&&g.shots.length)tutorial=5
- if(tutorial===5&&(g.xp||g.level>1))tutorial=0
- put('tip',boss?bar('Colossus',boss.hp,boss.max):['','Move with WASD, arrows or the stick','Select Arrow, tap open ground near the keep, then Build','Start Wave to defend the keep','Approach red dots to fire automatically','Walk over green gems for XP and gold for scrap'][tutorial]||(g.power>0?'Double damage ':'')+(g.speed>0?'Haste':''))
- if(debug)put('fps',Math.round(fps)+' FPS · '+g.mobs.length+' mobs')
+function info() {
+  const g = game!,
+    box = document.querySelector(".info");
+  if (!box) return;
+  const t = focus,
+    w = weapons[t?.k ?? kind];
+  el("start").hidden = !!w;
+  box.innerHTML = w
+    ? "<b>" +
+      w.name +
+      (t ? " Lv " + t.l : " · " + g.price(kind) + " scrap") +
+      "</b> · " +
+      Math.round(w.d * (1 + 0.65 * ((t?.l ?? 1) - 1))) +
+      " dmg · " +
+      w.time +
+      "s · " +
+      w.r +
+      " range<br>" +
+      w.path +
+      "<br>" +
+      (t
+        ? (t.l < 3
+            ? '<button id="up" ' +
+              (g.cash < g.cost(t) ? "disabled" : "") +
+              ">Upgrade " +
+              g.cost(t) +
+              "</button>"
+            : "") +
+          '<button id="sell">Sell ' +
+          Math.floor(t.paid * 0.7) +
+          "</button>"
+        : g.cash < g.price(kind)
+          ? "Need scrap"
+          : !ghost
+            ? "Tap terrain"
+            : !g.valid(ghost)
+              ? "Choose open ground"
+              : '<button class="gold" id="build">Build</button>') +
+      '<button id="cancel">Cancel</button>'
+    : "";
 }
-main.onclick=e=>{
- const id=(e.target as HTMLElement).closest('button')?.id
- if(!id)return
- unlock()
- if(id==='play'||id==='restart'||id==='learn')return begin(new Game(),id==='learn')
- if(id==='continue')return begin(Game.load(localStorage.run))
- if(id==='settings')return options()
- if(id==='menu')return menu()
- if(id==='back')return game?pause():menu()
- if(id==='help')return panel('How to Play','<p>Protect the keep for 20 waves. Move with WASD, arrows or the stick. You fire automatically.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>')
- const g=game!
- if(id==='pause')return pause()
- if(id==='resume')paused=false
- if(id==='endless')g.next()
- if(id.startsWith('pick'))g.pick(+id.at(-1)!)
- if(id==='start'){g.start();if(tutorial)tutorial=4}
- if(id==='build'&&ghost){g.build(kind,ghost);if(tutorial)tutorial=3}
- if(focus&&(id==='up'||id==='sell'))g.change(focus,id==='sell')
- if(debug){
- if(id==='warp'){const a=new Game(+(el('seed') as HTMLInputElement).value);a.n=Math.max(1,Math.floor(+(el('wn') as HTMLInputElement).value));return begin(a)}
- if(id==='rich')g.cash=999999
- if(id==='god')g.god=!g.god
- if(id==='spawn')for(let i=0;i<100;i++)g.spawn(i%5)
- }
- clear();if(id.startsWith('tower'))kind=+id.at(-1)!
- screen()
+function hud() {
+  const g = game!;
+  const bar = (s: string, v: number, max: number) =>
+    s +
+    " " +
+    Math.max(0, Math.ceil(v)) +
+    '<meter value="' +
+    Math.max(0, Math.ceil(v)) +
+    '" max="' +
+    max +
+    '"></meter>';
+  function put(id: string, s: string) {
+    const p = el(id);
+    if (p.dataset.v !== s) {
+      p.dataset.v = s;
+      p.innerHTML = s;
+    }
+  }
+  put("hp", bar("HP", g.hp, 100));
+  put("base", bar("Keep", g.keep, 500));
+  put(
+    "wave",
+    "Wave " +
+      g.n +
+      "<br>" +
+      (g.phase === "prep" ? "Prepare" : g.left + g.mobs.length + " left"),
+  );
+  put("xp", bar("Lv " + g.level + " ·", g.xp, g.need));
+  put("scrap", "Scrap<br>" + g.cash);
+  const boss = g.mobs.find((m) => m.k === 5);
+  if (tutorial === 1 && dist(g.hero, { x: 0, y: 80 }) > 25) tutorial = 2;
+  if (tutorial === 4 && g.shots.length) tutorial = 5;
+  if (tutorial === 5 && (g.xp || g.level > 1)) tutorial = 0;
+  put(
+    "tip",
+    boss
+      ? bar("Colossus", boss.hp, boss.max)
+      : [
+          "",
+          "Move with WASD, arrows or the stick",
+          "Select Arrow, tap open ground near the keep, then Build",
+          "Start Wave to defend the keep",
+          "Approach red dots to fire automatically",
+          "Walk over green gems for XP and gold for scrap",
+        ][tutorial] ||
+          (g.phase === "prep" && g.drops.length
+            ? "Collect loot before starting the next wave"
+            : g.power > 0
+              ? "Double damage "
+              : "") + (g.speed > 0 ? "Haste" : ""),
+  );
+  if (debug) put("fps", Math.round(fps) + " FPS · " + g.mobs.length + " mobs");
 }
-window.onpointerdown=e=>{
- if(!(e.target instanceof HTMLCanvasElement)||!game||paused||game.phase!=='prep')return
- const p={x:(e.clientX-camera.x)/camera.z,y:(e.clientY-camera.y)/camera.z}
- if(kind>=0)ghost=p
- else focus=game.towers.find(t=>dist(p,t)<33)
- info()
+main.onclick = (e) => {
+  const id = (e.target as HTMLElement).closest("button")?.id;
+  if (!id) return;
+  unlock();
+  if (id === "play" || id === "restart" || id === "learn")
+    return begin(new Game(), id === "learn");
+  if (id === "continue") return begin(Game.load(localStorage.run));
+  if (id === "settings") return options();
+  if (id === "menu") return menu();
+  if (id === "back") return game ? pause() : menu();
+  if (id === "help")
+    return panel(
+      "How to Play",
+      '<p>Protect the keep for 20 waves. Move with WASD, arrows or the stick. You fire automatically.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+    );
+  const g = game!;
+  if (id === "pause") return pause();
+  if (id === "resume") paused = false;
+  if (id === "endless") g.next();
+  if (id.startsWith("pick")) g.pick(+id.at(-1)!);
+  if (id === "start") {
+    g.start();
+    if (tutorial) tutorial = 4;
+  }
+  if (id === "build" && ghost) {
+    g.build(kind, ghost);
+    if (tutorial) tutorial = 3;
+  }
+  if (focus && (id === "up" || id === "sell")) g.change(focus, id === "sell");
+  if (debug) {
+    if (id === "warp") {
+      const a = new Game(+(el("seed") as HTMLInputElement).value);
+      a.n = Math.max(1, Math.floor(+(el("wn") as HTMLInputElement).value));
+      return begin(a);
+    }
+    if (id === "rich") g.cash = 999999;
+    if (id === "god") g.god = !g.god;
+    if (id === "spawn") for (let i = 0; i < 100; i++) g.spawn(i % 5);
+  }
+  clear();
+  if (id.startsWith("tower")) kind = +id.at(-1)!;
+  screen();
+};
+window.onpointerdown = (e) => {
+  if (
+    !(e.target instanceof HTMLCanvasElement) ||
+    !game ||
+    paused ||
+    game.phase !== "prep"
+  )
+    return;
+  const p = {
+    x: (e.clientX - camera.x) / camera.z,
+    y: (e.clientY - camera.y) / camera.z,
+  };
+  if (kind >= 0) ghost = p;
+  else focus = game.towers.find((t) => dist(p, t) < 33);
+  info();
+};
+window.onkeydown = (e) => {
+  if (e.target instanceof HTMLInputElement) return;
+  keys.add(e.code);
+  if (e.code === "Escape" && !e.repeat && game) {
+    if (paused) {
+      paused = false;
+      screen();
+    } else if (kind >= 0 || focus) {
+      clear();
+      screen();
+    } else if (["prep", "fight"].includes(game.phase)) pause();
+  }
+};
+window.onkeyup = (e) => keys.delete(e.code);
+window.onblur = () => {
+  keys.clear();
+  if (game?.phase === "fight" && !paused) pause();
+};
+window.onpagehide = save;
+class Arena extends Phaser.Scene {
+  acc = 0;
+  update(_: number, ms: number) {
+    const dt = Math.min(ms / 1000, 0.12);
+    fps = 0.95 * fps + 0.05 / (dt || 0.016);
+    const g = game;
+    if (g && !paused && (g.phase === "fight" || g.phase === "prep")) {
+      const down = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+      this.acc += dt;
+      while (this.acc >= 1 / 30) {
+        const before: Game["phase"] = g.phase,
+          cash = g.cash;
+        g.tick(
+          1 / 30,
+          joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
+          joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
+        );
+        this.acc -= 1 / 30;
+        if (before !== g.phase) {
+          screen();
+          break;
+        }
+        if (cash !== g.cash && before === "prep") info();
+        hud();
+      }
+      if ((saveTime += dt) > 5) {
+        saveTime = 0;
+        save();
+      }
+    }
+  }
+  create() {
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, () =>
+      render(
+        this.game.canvas.getContext("2d")!,
+        game,
+        0.016,
+        focus,
+        ghost,
+        kind,
+        fps < 42,
+      ),
+    );
+  }
 }
-window.onkeydown=e=>{
- if(e.target instanceof HTMLInputElement)return
- keys.add(e.code)
- if(e.code==='Escape'&&!e.repeat&&game){
- if(paused){paused=false;screen()}else if(kind>=0||focus){clear();screen()}else if(['prep','fight'].includes(game.phase))pause()
- }
-}
-window.onkeyup=e=>keys.delete(e.code)
-window.onblur=()=>{keys.clear();if(game?.phase==='fight'&&!paused)pause()}
-window.onpagehide=save
-class Arena extends Phaser.Scene{
- acc=0
- update(_:number,ms:number){
- const dt=Math.min(ms/1000,.12)
- fps=.95*fps+.05/(dt||.016)
- const g=game
- if(g&&!paused&&(g.phase==='fight'||g.phase==='prep')){
- const down=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
- this.acc+=dt
- while(this.acc>=1/30){
- const before:Game['phase']=g.phase,cash=g.cash
- g.tick(1/30,joy.x+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),joy.y+down('KeyS','ArrowDown')-down('KeyW','ArrowUp'))
- this.acc-=1/30
- if(before!==g.phase){screen();break}
- if(cash!==g.cash&&before==='prep')info()
- hud()
- }
- if((saveTime+=dt)>5){saveTime=0;save()}
- }
- }
- create(){
- this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>render(this.game.canvas.getContext('2d')!,game,.016,focus,ghost,kind,fps<42))
- }
-}
-menu()
-new Phaser.Game({type:Phaser.CANVAS,parent:'world',scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},scene:Arena,pixelArt:true,banner:false,backgroundColor:'#101224',audio:{noAudio:true}})
+menu();
+new Phaser.Game({
+  type: Phaser.CANVAS,
+  parent: "world",
+  scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
+  scene: Arena,
+  pixelArt: true,
+  banner: false,
+  backgroundColor: "#101224",
+  audio: { noAudio: true },
+});
