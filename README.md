@@ -70,7 +70,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-19 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Three Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement and combat.
+19 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Four Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen.
 
 ### Performance
 

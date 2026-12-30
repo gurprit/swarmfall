@@ -1,3 +1,4 @@
+import { Game } from "../src/game";
 import { test, expect } from "@playwright/test";
 const url = "http://127.0.0.1:4201";
 for (const mobile of [false, true])
@@ -67,5 +68,77 @@ test("rotate while placing towers and fighting", async ({ browser }) => {
   await page.tap("#pause");
   await page.tap("#resume");
   await expect(page.locator("#wave")).toContainText("Wave 1");
+  await page.close();
+});
+
+test("wave 10 reward rotation paints both far edges and keeps the hero centered", async ({
+  browser,
+}) => {
+  const g = new Game(10);
+  g.n = 10;
+  g.level = 17;
+  g.offer(true);
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 384, height: 680 },
+  });
+  await page.addInitScript((run) => (localStorage.run = run), g.save());
+  await page.goto(url);
+  await page.tap("#continue");
+  await expect(page.locator("h2")).toHaveText("Wave 10 clear");
+  async function checkField(width: number, height: number) {
+    await expect
+      .poll(() =>
+        page.locator("canvas").evaluate(
+          (node, [w, h]) => {
+            const c = node as HTMLCanvasElement;
+            const bounds = c.getBoundingClientRect();
+            if (
+              c.width !== w ||
+              c.height !== h ||
+              bounds.width !== w ||
+              bounds.height !== h
+            )
+              return false;
+            const ctx = c.getContext("2d")!;
+            // A stale portrait or landscape drawing surface leaves a uniform blank strip.
+            const textured = (x: number, y: number) =>
+              new Set(
+                new Uint32Array(ctx.getImageData(x, y, 40, 40).data.buffer),
+              ).size > 3;
+            const center = ctx.getImageData(
+              w / 2 - 20,
+              h / 2 - 20,
+              40,
+              40,
+            ).data;
+            let mint = 0;
+            for (let i = 0; i < center.length; i += 4)
+              if (
+                center[i] === 39 &&
+                center[i + 1] === 229 &&
+                center[i + 2] === 191
+              )
+                mint++;
+            return (
+              textured(w - 55, h / 2) && textured(w / 2, h - 55) && mint > 0
+            );
+          },
+          [width, height],
+        ),
+      )
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 772, height: 292 });
+  await checkField(772, 292);
+  await page.tap("#pick0");
+  await expect(page.locator("#wave")).toContainText("Wave 11");
+  await checkField(772, 292);
+  await page.setViewportSize({ width: 384, height: 680 });
+  await checkField(384, 680);
+  await page.tap("#start");
+  await expect(page.locator("#wave")).toContainText("left");
+  await checkField(384, 680);
   await page.close();
 });
