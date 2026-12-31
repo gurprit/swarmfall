@@ -412,3 +412,29 @@ test("Arcane Forge crafts powers, saves them, and launches Granny Lodge on mobil
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test("touch play and in-page continue work with storage blocked", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage unavailable", "SecurityError");
+      },
+    });
+  });
+  await page.goto(url);
+  await expect(page.locator(".menu")).toContainText("Progress lasts");
+  for (const id of ["play", "start", "pause", "menu", "continue"])
+    await page.tap("#" + id);
+  await expect(page.locator("#wave")).toContainText("left");
+  expect(errors).toEqual([]);
+  await page.close();
+});

@@ -2,6 +2,10 @@
 
 **Arcane Forge · 0.5** is a single-player browser game. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. The game runs locally and needs no account.
 
+[Play in your browser](https://gurprit.github.io/swarmfall/) · [Download the standalone game](https://raw.githubusercontent.com/gurprit/swarmfall/gh-pages/Swarmfall-Arcane-Forge.zip)
+
+On Android, open the play link in Chrome. For offline use, extract the ZIP before opening the HTML file. A browser that blocks storage can keep progress only while the page stays open. The hosted game, local copies and different browsers may each have separate saves.
+
 ## Run locally
 
 Use Node 22 or 24 with npm. No API keys, backend or runtime CDN are needed.
@@ -101,7 +105,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-37 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Ten Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile Forge run checks crafting, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+37 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Eleven Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. A mobile Forge run checks crafting, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
 ### Performance
 

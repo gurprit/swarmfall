@@ -1,3 +1,4 @@
+import { read, write, temporary } from "./storage";
 import { icons, workshop, animateRelic, guide, summary } from "./workshop";
 import { bossName, towerIds, chapter, chapters } from "./data";
 import Phaser from "phaser";
@@ -30,10 +31,10 @@ const keys = new Set<string>();
 const joy = new Joystick();
 function save() {
   if (!game || debug) return;
-  if (game.phase === "dead") localStorage.removeItem("run");
-  else localStorage.run = game.save();
-  if (game.phase === "won") localStorage.crown = "1";
-  localStorage.best = Math.max(game.n, Number(localStorage.best || 0));
+  if (game.phase === "dead") write("run");
+  else write("run", game.save());
+  if (game.phase === "won") write("crown", "1");
+  write("best", String(Math.max(game.n, Number(read("best") || 0))));
 }
 function clear() {
   kind = -1;
@@ -45,15 +46,17 @@ function menu() {
   clear();
   main.innerHTML =
     '<section class="menu"><h1>SWARMFALL</h1><div class="tag">◆ &nbsp; ARCANE FORGE &nbsp; ◆</div><button class="gold" id="play">PLAY</button>' +
-    (localStorage.run && !debug
-      ? '<button id="continue">CONTINUE</button>'
+    (read("run") && !debug ? '<button id="continue">CONTINUE</button>' : "") +
+    (read("crown") ? '<button id="nightmare">NIGHTMARE</button>' : "") +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button>' +
+    (temporary
+      ? "<small>Progress lasts until you close this page.</small>"
       : "") +
-    (localStorage.crown ? '<button id="nightmare">NIGHTMARE</button>' : "") +
-    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.5 &nbsp; / &nbsp; ' +
+    '</section><div class="version">V.0.5 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
-      : localStorage.best
-        ? "BEST WAVE " + localStorage.best
+      : read("best")
+        ? "BEST WAVE " + read("best")
         : "20 WAVES") +
     "</div>";
 }
@@ -109,7 +112,7 @@ function options() {
     radio.onchange = () => {
       settings.floatingStick = mode === "floating";
       if (mode !== "floating") settings.stickSide = mode;
-      localStorage.settings = JSON.stringify(settings);
+      write("settings", JSON.stringify(settings));
     };
   }
   for (const k of ["shake", "particles", "numbers", "volume"] as const) {
@@ -117,7 +120,7 @@ function options() {
     input.oninput = () => {
       if (k === "volume") settings[k] = +input.value;
       else settings[k] = input.checked;
-      localStorage.settings = JSON.stringify(settings);
+      write("settings", JSON.stringify(settings));
     };
   }
 }
@@ -127,7 +130,9 @@ function pause() {
   save();
   panel(
     "Paused",
-    '<button id="resume" class="gold">Resume</button><button id="settings">Settings</button><button id="restart">Restart</button><button id="menu">Save & quit</button>',
+    '<button id="resume" class="gold">Resume</button><button id="settings">Settings</button><button id="restart">Restart</button><button id="menu">' +
+      (temporary ? "Title" : "Save & quit") +
+      "</button>",
   );
 }
 function begin(g: Game, teach = false) {
@@ -352,7 +357,7 @@ main.onclick = (e) => {
       id === "nightmare" || (id === "restart" && !!game?.nightmare);
     return begin(next, id === "learn");
   }
-  if (id === "continue") return begin(Game.load(localStorage.run));
+  if (id === "continue") return begin(Game.load(read("run")));
   if (id === "settings") return options();
   if (id === "menu") return menu();
   if (id === "back") return game ? pause() : menu();

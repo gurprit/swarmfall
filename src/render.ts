@@ -1,3 +1,4 @@
+import { read } from "./storage";
 import { forgeSprite, foeSprite } from "./forgeArt";
 import { draw as arcane, elements } from "./arcaneForge";
 import { chapter } from "./data";
@@ -267,7 +268,7 @@ export const settings = {
   particles: true,
   numbers: false,
   volume: 25,
-  ...JSON.parse(localStorage.settings || "{}"),
+  ...JSON.parse(read("settings") || "{}"),
 } as {
   floatingStick: boolean;
   stickSide: "left" | "right";
