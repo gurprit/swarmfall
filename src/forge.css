@@ -1,0 +1,499 @@
+/* All nine towers and the Forge remain one tap away. */
+.dock {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  width: min(97%, 880px);
+  max-width: none;
+  gap: 4px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  padding: 5px;
+}
+.dock button {
+  width: 100%;
+  min-width: 0;
+  padding: 1px 0 4px;
+  font-size: clamp(11px, 1.36vw, 14px);
+  white-space: normal;
+  line-height: 1.05;
+}
+.dock button b {
+  display: block;
+}
+.dock img {
+  width: 37px;
+}
+#forge {
+  background: linear-gradient(#61335b, #301838);
+  color: #ffce70;
+}
+#forge.ready {
+  border-color: #ffc463;
+  box-shadow:
+    inset 0 0 10px #ff982255,
+    0 2px 0 #301636;
+}
+#start {
+  font-size: 16px;
+  padding: 6px 20px;
+  white-space: nowrap;
+}
+#start small {
+  display: block;
+  color: #653716;
+  font-size: 12px;
+}
+#start,
+.info {
+  bottom: 110px;
+}
+@media (pointer: coarse) and (max-height: 530px) {
+  main[data-stick] .dock {
+    left: 50%;
+    right: auto;
+  }
+  main[data-stick] #start {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 530px) {
+  .dock {
+    bottom: 2px;
+    gap: 2px;
+    padding: 2px;
+    width: min(99%, 820px);
+  }
+  .dock img {
+    width: 25px;
+  }
+  .dock button {
+    font-size: 11px;
+  }
+  #start,
+  .info {
+    bottom: 78px;
+  }
+  #start {
+    font-size: 14px;
+    padding: 3px 16px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 570px) and (min-height: 531px) {
+  .dock {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    bottom: 4px;
+    padding: 3px;
+  }
+  .dock img {
+    width: 31px;
+  }
+  .dock button {
+    font-size: 12px;
+  }
+  .dock button b {
+    display: inline;
+  }
+  #start,
+  .info {
+    bottom: 160px;
+  }
+}
+@media (max-width: 529px) and (max-height: 530px) {
+  .dock {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .dock img {
+    width: 21px;
+  }
+  .dock button b {
+    display: inline;
+  }
+  #start,
+  .info {
+    bottom: 111px;
+  }
+}
+.reward {
+  color: #8cf3d6;
+}
+.workshop,
+.workshop * {
+  touch-action: pan-y;
+}
+.workshop {
+  width: min(94vw, 702px);
+  max-height: 95dvh;
+  overflow: auto;
+  background: linear-gradient(150deg, #342843, #181930 54%, #131027);
+  border: 2px solid #cb8760;
+  box-shadow:
+    inset 0 0 0 3px #301d34,
+    0 0 0 3px #100e21,
+    0 6px #06091b;
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 14px;
+  padding: 20px;
+}
+.workshop header,
+.workshop footer {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.workshop h2 {
+  font-size: clamp(13px, 2.6vw, 21px);
+  margin: 0;
+  color: #ffdc92;
+  text-shadow: 0 3px #913856;
+}
+.workshop strong {
+  margin-left: auto;
+  color: #ffca67;
+  font-size: 17px;
+  white-space: nowrap;
+}
+#forgeClose {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  font: bold 28px/1 sans-serif;
+}
+@media (max-width: 365px) {
+  .workshop h2 {
+    font-size: 11px;
+  }
+}
+.workshop footer span {
+  color: #d2c8e5;
+  font-size: 15px;
+}
+.workshop footer b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.arsenal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.arsenal button,
+.anvil {
+  padding: 2px 3px;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 56px 1fr;
+  background: linear-gradient(#34334b, #1a1a32);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.1;
+  column-gap: 3px;
+}
+.arsenal button[aria-pressed="true"] {
+  border-color: var(--tint);
+  background: linear-gradient(130deg, #764054, #342239);
+  color: #fff0cf;
+  box-shadow: inset 0 0 12px #ffbf5633;
+}
+.arsenal img {
+  width: 56px;
+  grid-row: 1/3;
+}
+.arsenal span {
+  align-self: end;
+}
+.arsenal small,
+.trophies small {
+  display: flex;
+  gap: 6px;
+  margin: 6px 2px;
+  align-self: start;
+}
+.trophies,
+.trophies small {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.trophies {
+  margin-bottom: 15px;
+}
+.arsenal i,
+.trophies i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: #0e1025;
+  border: 1px solid #867685;
+}
+i.lit {
+  background: #ffbd51;
+  border-color: #ffe495;
+  box-shadow: 0 0 5px #ffa63999;
+}
+.arsenal .anvil {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #102d39;
+  color: #a5ffea;
+  border-color: #468484;
+  text-align: center;
+}
+.anvil span {
+  align-self: center;
+}
+.relic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 14px 14px;
+  background: radial-gradient(ellipse at 50% 12%, #503052, #101229 62%);
+  border: 2px solid #574260;
+  text-align: center;
+}
+.relic canvas {
+  display: block;
+  width: 100%;
+  max-width: 268px;
+}
+.relic h3 {
+  margin: 3px 0 5px;
+  color: var(--tint);
+  font-size: 24px;
+  line-height: 1.1;
+}
+.relic small {
+  font-size: 12px;
+  color: #ead1a5;
+  letter-spacing: 1px;
+}
+.relic p {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 10px 0 14px;
+  color: #e9dfed;
+}
+.relic button {
+  margin-top: auto;
+  width: 100%;
+  padding-inline: 4px;
+  font-size: 16px;
+}
+.relic button:disabled {
+  color: #ffe9bd;
+  background: #302642;
+  border-color: #694f70;
+  opacity: 1;
+}
+.bestiary > div {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid #675475;
+}
+.bestiary img {
+  flex: none;
+}
+@media (max-width: 650px) and (orientation: portrait), (max-width: 529px) {
+  .workshop {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 10px;
+  }
+  .arsenal {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .arsenal button {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: center;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .arsenal img {
+    width: 42px;
+  }
+  .arsenal span,
+  .arsenal small {
+    align-self: center;
+  }
+  .arsenal small {
+    margin: 3px auto 4px;
+  }
+  .workshop strong,
+  .workshop footer span {
+    font-size: 13px;
+  }
+  .relic canvas {
+    width: min(230px, 48vw);
+  }
+  .relic h3 {
+    font-size: 21px;
+  }
+  .relic p {
+    font-size: 15px;
+    margin: 7px auto;
+  }
+  .workshop footer b {
+    font-size: 12px;
+  }
+}
+@media (max-height: 530px) and (min-width: 530px) {
+  .workshop {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  .workshop h2 {
+    font-size: 15px;
+  }
+  .arsenal button {
+    grid-template-columns: 38px 1fr;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .arsenal img {
+    width: 38px;
+  }
+  .arsenal small {
+    margin: 4px 1px;
+  }
+  .relic {
+    padding: 4px 8px;
+  }
+  .relic canvas {
+    max-width: 156px;
+  }
+  .relic p {
+    font-size: 13px;
+    margin: 4px auto;
+  }
+  .relic h3 {
+    font-size: 18px;
+  }
+  .relic small {
+    font-size: 11px;
+  }
+  .relic button {
+    min-height: 40px;
+    font-size: 14px;
+    padding-block: 5px;
+  }
+}
+.belt {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  pointer-events: none;
+}
+.belt > div {
+  position: relative;
+  padding: 2px;
+  background: #171530c7;
+  border: 2px solid #9c7796;
+}
+.belt img {
+  display: block;
+  width: 37px;
+}
+.belt span {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  color: #ffc95c;
+  background: #151228;
+  min-width: 15px;
+  font-size: 12px;
+  text-align: center;
+}
+.bond {
+  font-size: 14px;
+  color: #d1c4e7;
+  margin-bottom: 10px;
+}
+.relic p {
+  margin: 7px 0;
+}
+@media (max-height: 440px) {
+  .belt img {
+    width: 28px;
+  }
+  .bond {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .relic p {
+    margin: 4px 0;
+  }
+  .relic canvas {
+    max-width: 148px;
+  }
+}
+@media (max-width: 365px) and (min-height: 531px) {
+  .dock img {
+    width: 27px;
+  }
+  .dock button b {
+    display: block;
+  }
+  #start,
+  .info {
+    bottom: 152px;
+  }
+}
+@media (max-height: 410px) {
+  .menu button {
+    min-height: 32px;
+    height: 36px;
+  }
+  .tag {
+    margin: 8px auto;
+  }
+}
+@media (max-height: 370px), (max-height: 650px) and (max-width: 529px) {
+  .workshop footer {
+    display: none;
+  }
+  .workshop {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  .relic canvas {
+    max-width: 128px;
+  }
+  .relic p,
+  .bond {
+    font-size: 12px;
+  }
+  .relic h3 {
+    font-size: 17px;
+  }
+  .relic small {
+    font-size: 10px;
+  }
+  .arsenal img {
+    width: 32px;
+  }
+  .relic {
+    padding: 4px 7px;
+  }
+}
