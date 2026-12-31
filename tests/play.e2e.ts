@@ -16,7 +16,7 @@ for (const mobile of [false, true])
       await page.goto(url);
       await click("#play");
       await click("#tower0");
-      if (mobile) await page.touchscreen.tap(300, 385);
+      if (mobile) await page.touchscreen.tap(90, 385);
       else await page.mouse.click(720, 300);
       await click("#build");
       await expect(page.locator("#scrap")).toContainText("90");
@@ -222,7 +222,13 @@ test("touch stick defaults right and remembers its side across reload and rotati
     const stick = page.locator("#stick");
     await expect(stick).toBeInViewport({ ratio: 1 });
     const box = (await stick.boundingBox())!;
-    const middle = page.viewportSize()!.width / 2;
+    const { width, height } = page.viewportSize()!;
+    const middle = width / 2;
+    expect(box.y + box.height / 2).toBeCloseTo(height * 0.46, 1);
+    const camera = new Perspective();
+    camera.follow(width, height, 0, 0);
+    const { y, size } = camera.map;
+    expect(y + size + 3).toBeLessThan(box.y);
     if (side === "left") expect(box.x + box.width).toBeLessThan(middle);
     else expect(box.x).toBeGreaterThan(middle);
     for (const selector of [".dock", "#start"]) {
@@ -262,6 +268,9 @@ test("touch stick defaults right and remembers its side across reload and rotati
   await expect(page.locator("#world canvas")).toHaveAttribute("width", "844");
   await checkLayout("left");
   await switchSide("#stickRight");
+  await checkLayout("right");
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator("#world canvas")).toHaveAttribute("width", "568");
   await checkLayout("right");
   await page.close();
 });

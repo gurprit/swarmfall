@@ -25,7 +25,7 @@ Open the local URL printed by Vite. For a phone on a trusted LAN, run `npm run d
 
 Choose **How to Play → Play tutorial** for a guided run. Play starts a new save immediately. Continue resumes the last autosave. Escape or the pause button opens the run menu. Move with WASD, arrow keys or the virtual stick. The defender aims automatically. The minimap marks the keep in white, threats in red and the defender in mint. The shaded wedge shows the ground in view. Watch for enemies outside it, particularly to the south.
 
-The touch joystick starts on the right. Choose **Settings → Joystick side → Left** from the title screen or pause menu to switch hands. The browser saves your choice automatically. On short landscape screens, the tower bar moves to the opposite side.
+The touch joystick sits just above the screen's midpoint, on the right by default. Choose **Settings → Joystick side → Left** from the title screen or pause menu to switch hands. The browser saves your choice automatically. On short landscape screens, the tower bar moves to the opposite side.
 
 Preparation has no timer. Select a tower, tap the ground at the desired base position and confirm Build. Tap the body or base of an existing tower to improve or sell it. All towers are passable so enemies always have a route. Use range overlap to cover the keep. Start Wave discards remaining ground loot.
 

@@ -75,11 +75,15 @@ export class Perspective {
   }
 
   get map() {
-    const size = Math.min(122, this.width * 0.17, this.height * 0.24);
-    // On short landscape viewports, use the gap beside the compact HUD
-    // so the build panel can stay below the minimap.
+    // Fit the map beside the compact HUD and above the touch joystick.
     const besideHud =
-      this.width >= 860 || (this.height <= 440 && this.width / 2 - size >= 225);
+      this.width >= 860 || (this.height <= 530 && this.width >= 540);
+    const size = Math.min(
+      122,
+      this.width * 0.17,
+      this.height * 0.24,
+      besideHud ? this.width / 2 - 225 : Infinity,
+    );
     return { size, x: this.width - size - 6, y: besideHud ? 8 : 75 };
   }
 }

@@ -285,7 +285,8 @@ b,
   display: none;
   position: absolute;
   --stick-inset: 20px;
-  bottom: 105px;
+  top: 46%;
+  transform: translateY(-50%);
   right: var(--stick-inset);
   width: 102px;
   height: 102px;
@@ -416,7 +417,6 @@ details input {
   }
   #stick {
     --stick-inset: 8px;
-    bottom: 12px;
   }
   .hud {
     top: 1px;
@@ -631,14 +631,6 @@ meter::-moz-meter-bar {
   main[data-stick="left"] .info {
     left: auto;
     right: 6px;
-  }
-}
-@media (pointer: coarse) and (max-width: 380px) {
-  #start {
-    left: calc(50% - 60px);
-  }
-  main[data-stick="left"] #start {
-    left: calc(50% + 60px);
   }
 }
 @media (max-height: 530px) {
