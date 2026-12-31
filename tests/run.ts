@@ -1,10 +1,12 @@
 import { Game } from "../src/game";
-export function campaign(seed = 43, order = [0, 4, 1, 2, 3, 5]) {
+export function campaign(seed = 43, order = [0, 4, 1, 2, 3, 5], forge = false) {
   const g = new Game(seed);
   let time = 0,
     a = 0;
   while (time < 2400) {
     if (g.phase === "prep") {
+      if (forge)
+        for (const id of [16, 15, 12, 11, 13, 10, 14]) if (g.temper(id)) break;
       const i = g.towers.length;
       const t = g.towers.find((t) => t.l < 3);
       if (t && i >= 5 && g.cash >= g.cost(t)) g.change(t);

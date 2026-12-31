@@ -1,3 +1,4 @@
+import { newFoes } from "./menagerie";
 export const meleeReach = 70;
 export const weapons = [
   {
@@ -63,7 +64,106 @@ export const weapons = [
     color: "#fff6cb",
     path: "",
   },
+  {
+    name: "Granny",
+    cost: 70,
+    d: 22,
+    time: 3.6,
+    r: 310,
+    color: "#ff8aae",
+    path: "Rolling pins → twins → stunning swings",
+  },
+  {
+    name: "Hive",
+    cost: 65,
+    d: 12,
+    time: 2.6,
+    r: 325,
+    color: "#ffbb32",
+    path: "3 bees → 5 bees → 7 bees",
+  },
+  {
+    name: "Bell",
+    cost: 90,
+    d: 30,
+    time: 3.5,
+    r: 200,
+    color: "#81fff2",
+    path: "Repel → stun → double toll",
+  },
+  {
+    name: "Sheep Bomb",
+    cost: 0,
+    d: 82,
+    time: 6.5,
+    r: 410,
+    color: "#ff9a51",
+    path: "A woolly missile leaps into the pack. Each rank adds a sheep.",
+  },
+  {
+    name: "Granny Bomb",
+    cost: 0,
+    d: 78,
+    time: 9,
+    r: 410,
+    color: "#ff80a5",
+    path: "A sprinter leaves exploding handbags in her wake. Each rank adds a bag.",
+  },
+  {
+    name: "Holy Hand Grenade",
+    cost: 0,
+    d: 145,
+    time: 12,
+    r: 440,
+    color: "#ffdf72",
+    path: "Lob a sunburst into a crowd. Higher ranks widen the blast and heal you.",
+  },
+  {
+    name: "BFG",
+    cost: 0,
+    d: 110,
+    time: 14,
+    r: 450,
+    color: "#91ff65",
+    path: "Big Fern Gun. A plasma seed lashes foes with vines before bursting. Grow more tendrils.",
+  },
+  {
+    name: "Moon Sabres",
+    cost: 0,
+    d: 17,
+    time: 0.25,
+    r: 88,
+    color: "#7df5ff",
+    path: "Orbiting swords carve through foes. Each rank adds a blade.",
+  },
+  {
+    name: "Aegis",
+    cost: 0,
+    d: 8,
+    time: 0.65,
+    r: 61,
+    color: "#bb9afc",
+    path: "Enchanted shields orbit in reverse and knock threats away. Add a shield per rank.",
+  },
+  {
+    name: "Ember Wyrm",
+    cost: 0,
+    d: 22,
+    time: 1.4,
+    r: 230,
+    color: "#ff6f48",
+    path: "Tiny dragons circle you and spit fire. Hatch one dragon per rank.",
+  },
 ];
+export const towerIds = [0, 1, 2, 3, 4, 5, 7, 8, 9];
+export function bossName(n: number) {
+  if (n === 5) return "Gilded Maw";
+  if (n === 15) return "War Maestro";
+  if (n % 10 === 0) return n >= 20 ? "Rift King" : "Colossus";
+  return "";
+}
+export const chapters = ["Ember Vale", "Moonfen", "Frostveil", "The Rift"];
+export const chapter = (n: number) => Math.min(3, Math.floor((n - 1) / 5));
 export const foes = [
   { name: "Swarm", hp: 18, v: 51, p: 3 },
   { name: "Runner", hp: 24, v: 86, p: 4 },
@@ -71,6 +171,7 @@ export const foes = [
   { name: "Armoured", hp: 56, v: 44, p: 6 },
   { name: "Support", hp: 44, v: 40, p: 4 },
   { name: "Colossus", hp: 1450, v: 27, p: 28 },
+  ...newFoes,
 ];
 export const upgrades = [
   "Damage +25%",

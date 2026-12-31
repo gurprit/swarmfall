@@ -345,3 +345,112 @@ test("pixel impacts are distinct, bounded, seekable and expire on time", () => {
   ] as const)
     expect(sample(k, 0.12, true, label)).not.toEqual(sample(k, 0.12));
 });
+
+test("forge grants starters to old saves and limits spending to preparation", () => {
+  const state = JSON.parse(new Game(90).save());
+  delete state.forge;
+  const g = Game.load(JSON.stringify(state));
+  expect(g.forge.ranks).toEqual([1, 0, 0, 0, 1, 0, 0]);
+  expect(g.temper(9)).toBe(false);
+  expect(g.temper(13)).toBe(true);
+  expect(g.temper(13)).toBe(true);
+  expect(g.temper(13)).toBe(false);
+  g.start();
+  g.forge.embers++;
+  expect(g.temper(13)).toBe(false);
+  g.left = 0;
+  g.tick(dt);
+  g.pick(0);
+  expect(g.forge.embers).toBe(2);
+  expect(g.temper(13)).toBe(true);
+  expect(g.temper(13)).toBe(false);
+  expect(g.forge.embers).toBe(1);
+});
+
+test.each([10, 11, 12, 13])(
+  "spell sigil %i casts without altering loadout and survives a mid-flight save",
+  (k) => {
+    const g = new Game(8);
+    g.start();
+    g.left = 0;
+    g.hero.cd = 99;
+    g.forge.ranks.fill(0);
+    const target = g.spawn(2, { x: g.hero.x + 158, y: g.hero.y });
+    target.hp = target.max = 5000;
+    target.ice = 10;
+    g.drops.push({ x: g.hero.x, y: g.hero.y, k });
+    g.tick(dt);
+    expect(g.forge.units[0].k).toBe(k);
+    expect(g.forge.ranks[k - 10]).toBe(0);
+    const copy = Game.load(g.save());
+    for (let n = 0; n < 100; n++) {
+      g.tick(dt);
+      copy.tick(dt);
+    }
+    expect(copy.save()).toBe(g.save());
+    expect(target.hp).toBeLessThan(target.max);
+  },
+);
+test("orbiters follow the wizard, repel threats and launch fire", () => {
+  const g = new Game(7);
+  g.temper(15);
+  g.temper(16);
+  g.tick(dt, 1);
+  expect(g.forge.orbits.map((u) => u.k)).toEqual([14, 14, 15, 16]);
+  const hits: number[] = [];
+  g.fx = (_a, _b, k) => {
+    hits.push(k);
+  };
+  const shield = g.forge.orbits[2];
+  g.start();
+  g.left = 0;
+  g.hero.cd = 5;
+  const target = g.spawn(2, { x: shield.x, y: shield.y });
+  g.tick(dt);
+  expect(target.stun).toBeGreaterThan(0);
+  expect(target.x - g.hero.x).toBeGreaterThan(90);
+  expect(hits).toContain(16);
+});
+test.each([7, 8, 9])(
+  "tier 3 tower %i dispatches allies or tolls twice",
+  (k) => {
+    const g = new Game(45);
+    g.cash = 500;
+    g.build(k, p);
+    const t = g.towers[0];
+    g.change(t);
+    g.change(t);
+    g.start();
+    g.left = 0;
+    g.hero.cd = 100;
+    g.forge.ranks.fill(0);
+    const m = g.spawn(2, { x: 210, y: 0 });
+    m.hp = m.max = 5000;
+    g.tick(dt);
+    expect(g.forge.units.length).toBe(k === 7 ? 2 : k === 8 ? 7 : 1);
+    for (let i = 0; i < 30; i++) g.tick(dt);
+    expect(m.hp).toBeLessThan(m.max);
+    if (k === 9) expect(m.x).toBeGreaterThan(245);
+  },
+);
+test("jester splits once, mimic drops scrap, and champions arrive on schedule", () => {
+  const g = new Game(70);
+  g.start();
+  g.left = 0;
+  g.spawn(6, p).hp = 0;
+  g.spawn(7, p).hp = 0;
+  g.tick(dt);
+  expect(g.mobs.map((m) => m.k)).toEqual([0, 0]);
+  expect(g.drops.filter((d) => d.k === 1).length).toBeGreaterThanOrEqual(2);
+  for (const n of [5, 15]) {
+    const u = new Game(8);
+    u.n = n;
+    u.start();
+    u.tick(dt);
+    expect(u.mobs[0].champion).toBe(true);
+    expect(u.mobs[0].k).toBe(n === 5 ? 7 : 9);
+  }
+});
+test("full forge campaign with the three new towers reaches victory", () => {
+  expect(campaign(63, [7, 8, 9, 4, 1, 2], true).phase).toBe("won");
+}, 60000);

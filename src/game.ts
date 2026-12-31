@@ -1,3 +1,6 @@
+import { enemyTurn, onDefeat, extraFoe } from "./menagerie";
+import { freshForge, forgeTick, forgeTower, clearForge } from "./forge";
+import { towerIds } from "./data";
 import { weapons, foes, wave, upgrades, meleeReach } from "./data";
 export type Point = { x: number; y: number };
 export type Tower = Point & { k: number; l: number; cd: number; paid: number };
@@ -7,6 +10,7 @@ export type Mob = Point & {
   hp: number;
   max: number;
   elite: boolean;
+  champion?: boolean;
   slow: number;
   ice: number;
   stun: number;
@@ -54,6 +58,22 @@ export class Game {
   hp = 100;
   keep = 500;
   cash = 135;
+  forge = freshForge();
+  kills = 0;
+  nightmare = false;
+  elapsed = 0;
+  temper(k: number) {
+    const i = k - 10;
+    if (
+      this.phase !== "prep" ||
+      this.forge.embers < 1 ||
+      !(this.forge.ranks[i] < 3)
+    )
+      return false;
+    this.forge.ranks[i]++;
+    this.forge.embers--;
+    return true;
+  }
   n = 1;
   xp = 0;
   level = 1;
@@ -109,7 +129,7 @@ export class Game {
   build(k: number, p: Point) {
     if (
       this.phase !== "prep" ||
-      !(k >= 0 && k < 6) ||
+      !towerIds.includes(k) ||
       !this.valid(p) ||
       this.cash < this.price(k)
     )
@@ -144,7 +164,11 @@ export class Game {
   }
   spawn(k: number, p?: Point, elite = false) {
     const a = this.rng() * Math.PI * 2,
-      hp = foes[k].hp * wave(this.n).health * (elite ? 2 : 1);
+      hp =
+        foes[k].hp *
+        wave(this.n).health *
+        (elite ? 2 : 1) *
+        (this.nightmare ? 1.65 : 1);
     const m = Object.assign(
       this.pool.pop() ?? ({} as Mob),
       p ?? { x: 720 * Math.cos(a), y: 720 * Math.sin(a) },
@@ -154,6 +178,7 @@ export class Game {
         max: hp,
         id: ++this.serial,
         elite,
+        champion: false,
         ice: 0,
         slow: 0,
         stun: 0,
@@ -307,6 +332,8 @@ export class Game {
     } else this.phase = "fight";
   }
   next() {
+    if (this.forge.ranks.every((l) => l === 3)) this.cash += 50;
+    else this.forge.embers++;
     this.n++;
     this.phase = "prep";
     this.hp = Math.min(100, this.hp + 22);
@@ -324,6 +351,14 @@ export class Game {
       move(p, this.hero, dt * Math.min(900, 170 + 1550 * p.pullTime));
       if (dist(this.hero, p) > 12) continue;
       this.drops.splice(i, 1);
+      if (p.k >= 10 && p.k <= 13) {
+        this.forge.bonus[p.k - 10] = Math.min(
+          3,
+          this.forge.bonus[p.k - 10] + 1,
+        );
+        this.fx(this.hero, this.hero, p.k, 44, weapons[p.k].name + "!");
+        continue;
+      }
       if (p.k === 0) this.xp++;
       if (p.k === 1) this.cash += Math.round(4 + this.stats[10]);
       if (p.k === 2) this.hp = Math.min(100, this.hp + 20);
@@ -348,22 +383,36 @@ export class Game {
     h.x = clamp(h.x + x * f);
     h.y = clamp(h.y + y * f);
     this.collect(dt);
-    if (this.phase === "prep") return;
+    if (this.phase === "prep") {
+      forgeTick(this, dt);
+      return;
+    }
+    this.elapsed += dt;
     this.speed -= dt;
     this.power -= dt;
     const w = wave(this.n);
     this.timer -= dt;
     while (this.left && this.timer <= 0) {
+      const spawned = w.count - this.left + 1;
+      const captain = spawned === 1 && (this.n === 5 || this.n === 15);
       const m = this.spawn(
-        w.boss && this.left === w.count
-          ? 5
-          : this.rng() < 0.52
-            ? 0
-            : Math.floor(this.rng() * w.types),
+        captain
+          ? this.n === 5
+            ? 7
+            : 9
+          : w.boss && this.left === w.count
+            ? 5
+            : (extraFoe(this.n, spawned) ??
+              (this.rng() < 0.52 ? 0 : Math.floor(this.rng() * w.types))),
         undefined,
         this.n >= 4 && this.rng() < 0.04,
       );
-      const spawned = w.count - this.left + 1;
+      if (captain) {
+        m.champion = true;
+        m.elite = false;
+        m.max = m.hp =
+          foes[m.k].hp * wave(this.n).health * 11 * (this.nightmare ? 1.65 : 1);
+      }
       this.left--;
       if (spawned <= w.opening) {
         // Start close enough for immediate action, away from roaming players.
@@ -380,7 +429,11 @@ export class Game {
     }
     this.grid.rebuild(this.mobs);
     this.fire(h, dt);
-    for (const t of this.towers) this.fire(t, dt);
+    forgeTick(this, dt);
+    for (const t of this.towers) {
+      if (t.k >= 7) forgeTower(this, t, dt);
+      else this.fire(t, dt);
+    }
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const a = this.shots[i],
         m = this.byId.get(a.target);
@@ -412,6 +465,15 @@ export class Game {
       const m = this.mobs[i],
         b = foes[m.k];
       if (m.hp <= 0) {
+        this.kills++;
+        if (m.k >= 6) onDefeat(this, m);
+        // Rotate bonus sigils so every build gets to try all four spells.
+        if (this.kills % 24 === 4 || m.k === 5 || m.champion)
+          this.drops.push({
+            x: m.x,
+            y: m.y,
+            k: 10 + ((Math.floor(this.kills / 24) + 1) % 4),
+          });
         const r = this.rng();
         if (this.n <= 3 || this.rng() < Math.min(1, 155 / w.count))
           this.drops.push({
@@ -443,6 +505,7 @@ export class Game {
       m.pull -= dt;
       if (m.ice > 0 || m.stun > 0) continue;
       m.cd -= dt;
+      if (m.k >= 5 && enemyTurn(this, m, dt)) continue;
       if (m.k === 4 && m.cd <= 0) {
         this.grid.visit(
           m,
@@ -465,6 +528,8 @@ export class Game {
           m,
           goal,
           b.v *
+            (this.nightmare ? 1.14 : 1) *
+            (m.champion ? 0.8 : 1) *
             dt *
             (m.slow > 0 ? 0.48 : 1) *
             (m.elite ? 1.25 : 1) *
@@ -494,6 +559,7 @@ export class Game {
       this.cash += 40 + this.n * 2;
       this.warning = undefined;
       this.shots = [];
+      clearForge(this);
       this.offer(true);
     }
   }
