@@ -384,7 +384,8 @@ main.onclick = (e) => {
     return;
   }
   if (id === "pause") return pause();
-  if (id === "resume") paused = false;
+  if (id === "resume" || id === "forgeClose" || id === "forgeReturn")
+    paused = false;
   if (id === "endless") g.next();
   if (id.startsWith("pick")) g.pick(+id.at(-1)!);
   if (id === "start") {

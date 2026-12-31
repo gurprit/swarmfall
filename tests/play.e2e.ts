@@ -396,7 +396,8 @@ test("Arcane Forge crafts powers, saves them, and launches Granny Lodge on mobil
   await page.setViewportSize({ width: 844, height: 390 });
   await page.tap("#power16");
   await page.tap("#temper");
-  await expect(page.locator("#temper")).toBeDisabled();
+  await page.tap("#forgeReturn");
+  await expect(page.locator("#start")).toBeVisible();
   await page.reload();
   await page.tap("#continue");
   await page.tap("#tower7");
@@ -410,6 +411,41 @@ test("Arcane Forge crafts powers, saves them, and launches Granny Lodge on mobil
   expect(g.forge.ranks).toEqual([1, 0, 0, 1, 1, 0, 1]);
   expect(g.towers[0].k).toBe(7);
   expect(errors).toEqual([]);
+  await page.close();
+});
+
+test("Arcane Forge exits keep a zero-ember run intact on small phones", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 360, height: 640 },
+  });
+  const game = new Game();
+  game.forge.ranks[1] = 1;
+  await page.addInitScript((run) => (localStorage.run = run), game.save());
+  await page.goto(url);
+  for (const id of ["continue", "forge", "power11", "temper", "temper"])
+    await page.tap("#" + id);
+  await expect(page.locator("#forgeReturn")).toBeInViewport({ ratio: 1 });
+  await page.tap("#power15");
+  await expect(page.locator(".workshop strong")).toContainText("0 embers");
+  await expect(page.locator("#forgeReturn")).toBeInViewport({ ratio: 1 });
+  await page.tap("#forgeReturn");
+  await expect(page.locator("#start")).toBeVisible();
+  await page.tap("#forge");
+  await page.setViewportSize({ width: 568, height: 320 });
+  const close = page.getByRole("button", { name: "Close Arcane Forge" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.tap();
+  await expect(page.locator("#start")).toBeVisible();
+  await page.tap("#forge");
+  await page.tap("#resume img");
+  await expect(page.locator("#start")).toBeVisible();
+  const saved = Game.load(await page.evaluate(() => localStorage.run));
+  expect(saved.forge.embers).toBe(0);
+  expect(saved.forge.ranks).toEqual([1, 3, 0, 0, 1, 0, 0]);
   await page.close();
 });
 

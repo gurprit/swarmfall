@@ -157,9 +157,21 @@
   text-shadow: 0 3px #913856;
 }
 .workshop strong {
+  margin-left: auto;
   color: #ffca67;
   font-size: 17px;
   white-space: nowrap;
+}
+#forgeClose {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  font: bold 28px/1 sans-serif;
+}
+@media (max-width: 365px) {
+  .workshop h2 {
+    font-size: 11px;
+  }
 }
 .workshop footer span {
   color: #d2c8e5;

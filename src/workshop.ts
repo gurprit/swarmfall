@@ -20,27 +20,26 @@ const powers = [10, 11, 12, 13, 14, 15, 16];
 export function workshop(g: Game, k: number) {
   const w = weapons[k],
     f = g.forge,
-    rank = f.ranks[k - 10],
-    available = f.embers > 0 && rank < 3;
-  const button =
-    rank === 3
-      ? "Fully forged"
-      : !f.embers
-        ? "Clear a wave for an ember"
-        : (rank ? "Upgrade" : "Forge") + " · 1 ember";
+    rank = f.ranks[k - 10];
+  const action = !f.embers
+    ? '<button class="gold" id="forgeReturn">Back to field</button>'
+    : rank === 3
+      ? '<button class="gold" id="temper" disabled>Fully forged</button>'
+      : `<button class="gold" id="temper">${rank ? "Upgrade" : "Forge"} · 1 ember</button>`;
   const slot = (
     id: number,
   ) => `<button id="power${id}" aria-pressed="${id === k}" style="--tint:${weapons[id].color}">
    <img src="${icons[id]}" alt=""><span>${weapons[id].name}</span><small>${stars(f.ranks[id - 10])}</small></button>`;
   return `<section class="overlay"><div class="workshop">
-   <header><h2>Arcane Forge</h2><strong>◆ ${f.embers} ember${f.embers === 1 ? "" : "s"}</strong></header>
+   <header><h2>Arcane Forge</h2><strong>◆ ${f.embers} ember${f.embers === 1 ? "" : "s"}</strong>
+    <button id="forgeClose" class="gold" aria-label="Close Arcane Forge">×</button></header>
    <div class="arsenal">${powers.map(slot).join("")}<button id="resume" class="anvil"><img src="${icons[22]}" alt=""><span>Back to field</span></button></div>
    <section class="relic" style="--tint:${w.color}">
     <canvas width="248" height="100" id="showcase"></canvas>
     <h3>${w.name}</h3>
     <small>${k < 14 ? "AUTO CAST · " + w.time + "s" : "ORBITAL GUARD"} &nbsp; / &nbsp; RANK ${rank} OF 3</small>
     <p>${w.path}</p><div class="bond"><b>Link</b> · ${bonds[k - 10]}</div>
-    <button class="gold" id="temper" ${available ? "" : "disabled"}>${button}</button>
+    ${action}
    </section>
    <footer><span>Powers stack for the whole run.</span><b>+1 ember per wave</b></footer>
  </div></section>`;
