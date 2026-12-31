@@ -25,6 +25,8 @@ Open the local URL printed by Vite. For a phone on a trusted LAN, run `npm run d
 
 Choose **How to Play → Play tutorial** for a guided run. Play starts a new save immediately. Continue resumes the last autosave. Escape or the pause button opens the run menu. Move with WASD, arrow keys or the virtual stick. The defender aims automatically. The minimap marks the keep in white, threats in red and the defender in mint. The shaded wedge shows the ground in view. Watch for enemies outside it, particularly to the south.
 
+The touch joystick starts on the right. Choose **Settings → Joystick side → Left** from the title screen or pause menu to switch hands. The browser saves your choice automatically. On short landscape screens, the tower bar moves to the opposite side.
+
 Preparation has no timer. Select a tower, tap the ground at the desired base position and confirm Build. Tap the body or base of an existing tower to improve or sell it. All towers are passable so enemies always have a route. Use range overlap to cover the keep. Start Wave discards remaining ground loot.
 
 All drops accelerate toward you within 145 units, plus 40 per Magnet stack. Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
@@ -71,7 +73,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-26 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Six Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+26 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Seven Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The joystick test checks the default for existing players, changing sides while paused, and persistence across reload and rotation. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
 ### Performance
 

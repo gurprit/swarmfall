@@ -177,6 +177,33 @@ h2 {
 input {
   accent-color: #ffbd60;
 }
+.stick-choice {
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  gap: 6px;
+}
+.stick-choice legend {
+  text-align: left;
+  padding: 0 12px 6px;
+}
+.stick-choice label {
+  margin: 0;
+  padding: 8px;
+  min-height: 46px;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 2px solid #675475;
+  background: #211e36;
+}
+.stick-choice label:has(:checked) {
+  border-color: #ffbd60;
+  background: #493041;
+  color: #ffcf80;
+}
+input[type="radio"],
 input[type="checkbox"] {
   width: 22px;
   height: 22px;
@@ -257,13 +284,18 @@ b,
 #stick {
   display: none;
   position: absolute;
+  --stick-inset: 20px;
   bottom: 105px;
-  left: 20px;
+  right: var(--stick-inset);
   width: 102px;
   height: 102px;
   border-radius: 50%;
   background: #14132d88;
   border: 2px solid #fff6;
+}
+main[data-stick="left"] #stick {
+  left: var(--stick-inset);
+  right: auto;
 }
 #stick i {
   position: absolute;
@@ -383,8 +415,8 @@ details input {
     padding: 4px;
   }
   #stick {
+    --stick-inset: 8px;
     bottom: 12px;
-    left: 8px;
   }
   .hud {
     top: 1px;
@@ -566,5 +598,59 @@ meter::-moz-meter-bar {
   }
   .info button {
     padding-inline: 10px;
+  }
+}
+
+/* On touch screens, keep preparation controls clear of the selected thumb. */
+@media (pointer: coarse) and (max-height: 530px) {
+  main[data-stick="right"] .dock {
+    left: 3px;
+    right: auto;
+  }
+}
+@media (pointer: coarse) and (max-height: 440px) and (min-width: 636px) {
+  main[data-stick="right"] :is(#start, .info) {
+    left: 4px;
+    right: auto;
+  }
+}
+@media (pointer: coarse) and (max-height: 440px) and (min-width: 680px) {
+  main[data-stick="right"] #start {
+    left: 458px;
+  }
+}
+@media (pointer: coarse) and (max-width: 590px) {
+  .info {
+    max-width: calc(100% - 134px);
+    left: 6px;
+    transform: none;
+  }
+  .info button {
+    padding-inline: 8px;
+  }
+  main[data-stick="left"] .info {
+    left: auto;
+    right: 6px;
+  }
+}
+@media (pointer: coarse) and (max-width: 380px) {
+  #start {
+    left: calc(50% - 60px);
+  }
+  main[data-stick="left"] #start {
+    left: calc(50% + 60px);
+  }
+}
+@media (max-height: 530px) {
+  .panel:has(.stick-choice) {
+    padding: 8px 18px;
+  }
+  .panel:has(.stick-choice) h2 {
+    margin: 4px auto;
+  }
+  .panel:has(.stick-choice) > label {
+    padding: 4px 12px;
+    margin: 0;
+    min-height: 40px;
   }
 }

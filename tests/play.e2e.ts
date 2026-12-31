@@ -206,3 +206,62 @@ test("reduced motion keeps attack poses, projectile hits and saved progress", as
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test("touch stick defaults right and remembers its side across reload and rotation", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await page.addInitScript(() => {
+    localStorage.settings ??= JSON.stringify({ shake: false, volume: 10 });
+  });
+  async function checkLayout(side: "left" | "right") {
+    const stick = page.locator("#stick");
+    await expect(stick).toBeInViewport({ ratio: 1 });
+    const box = (await stick.boundingBox())!;
+    const middle = page.viewportSize()!.width / 2;
+    if (side === "left") expect(box.x + box.width).toBeLessThan(middle);
+    else expect(box.x).toBeGreaterThan(middle);
+    for (const selector of [".dock", "#start"]) {
+      const other = page.locator(selector);
+      await expect(other).toBeInViewport({ ratio: 1 });
+      const rect = (await other.boundingBox())!;
+      expect(
+        box.x + box.width <= rect.x ||
+          rect.x + rect.width <= box.x ||
+          box.y + box.height <= rect.y ||
+          rect.y + rect.height <= box.y,
+        `stick overlaps ${selector}`,
+      ).toBe(true);
+    }
+  }
+  async function switchSide(selector: string) {
+    await page.tap("#pause");
+    await page.tap("#settings");
+    await page.tap(selector);
+    await expect(page.locator(selector)).toBeChecked();
+    await page.tap("#back");
+    await page.tap("#resume");
+  }
+  await page.goto(url);
+  await page.tap("#settings");
+  await expect(page.locator("#stickRight")).toBeChecked();
+  await expect(page.locator("#shake")).not.toBeChecked();
+  await page.tap("#back");
+  await page.tap("#play");
+  await checkLayout("right");
+  await switchSide("#stickLeft");
+  await checkLayout("left");
+  await page.reload();
+  await page.tap("#continue");
+  await checkLayout("left");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator("#world canvas")).toHaveAttribute("width", "844");
+  await checkLayout("left");
+  await switchSide("#stickRight");
+  await checkLayout("right");
+  await page.close();
+});

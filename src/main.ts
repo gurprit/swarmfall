@@ -63,22 +63,37 @@ function panel(title: string, html: string) {
 function options() {
   panel(
     "Settings",
-    (["shake", "particles", "numbers"] as const)
-      .map(
-        (k, i) =>
-          "<label>" +
-          ["Screen shake", "Full particles", "Damage numbers"][i] +
-          '<input type="checkbox" id="' +
-          k +
-          '" ' +
-          (settings[k] ? "checked" : "") +
-          "></label>",
-      )
-      .join("") +
+    `<fieldset class="stick-choice">
+      <legend>Joystick side</legend>
+      <label><input type="radio" name="stickSide" id="stickLeft" value="left">Left</label>
+      <label><input type="radio" name="stickSide" id="stickRight" value="right">Right</label>
+    </fieldset>` +
+      (["shake", "particles", "numbers"] as const)
+        .map(
+          (k, i) =>
+            "<label>" +
+            ["Screen shake", "Full particles", "Damage numbers"][i] +
+            '<input type="checkbox" id="' +
+            k +
+            '" ' +
+            (settings[k] ? "checked" : "") +
+            "></label>",
+        )
+        .join("") +
       '<label>Sound volume<input id="volume" type="range" value="' +
       settings.volume +
       '"></label><button id="back">Back</button>',
   );
+  for (const side of ["left", "right"] as const) {
+    const radio = main.querySelector<HTMLInputElement>(
+      `input[name="stickSide"][value="${side}"]`,
+    )!;
+    radio.checked = settings.stickSide === side;
+    radio.onchange = () => {
+      settings.stickSide = side;
+      localStorage.settings = JSON.stringify(settings);
+    };
+  }
   for (const k of ["shake", "particles", "numbers", "volume"] as const) {
     const input = el(k) as HTMLInputElement;
     input.oninput = () => {
@@ -178,6 +193,7 @@ function screen() {
         g.god +
         "</button></details>"
       : "");
+  main.dataset.stick = settings.stickSide;
   const stick = el("stick");
   stick.onpointerdown = (e) => {
     stick.setPointerCapture(e.pointerId);

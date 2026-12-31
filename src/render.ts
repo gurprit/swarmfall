@@ -234,12 +234,19 @@ for (let j = 0; j < 12; j++) {
   brush(18 - half, j, half * 2, 1, "#070e2280");
 }
 export const settings = {
+  stickSide: "right",
   shake: true,
   particles: true,
   numbers: false,
   volume: 25,
   ...JSON.parse(localStorage.settings || "{}"),
-} as { shake: boolean; particles: boolean; numbers: boolean; volume: number };
+} as {
+  stickSide: "left" | "right";
+  shake: boolean;
+  particles: boolean;
+  numbers: boolean;
+  volume: number;
+};
 type Effect = Point & {
   end: Point;
   lift: number;
