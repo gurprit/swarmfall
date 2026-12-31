@@ -6,6 +6,7 @@
     "test": "vitest run tests/game.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:lab": "vite build tools --config vite.config.ts --outDir ../dist/lab",
     "e2e": "playwright test",
     "bench": "esbuild tests/bench.ts --bundle --platform=node --outfile=node_modules/.bench.cjs && node node_modules/.bench.cjs"
   },

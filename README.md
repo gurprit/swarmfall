@@ -17,6 +17,7 @@ Open the local URL printed by Vite. For a phone on a trusted LAN, run `npm run d
 |---|---|
 | npm test | Vitest camera and simulation checks including full campaigns |
 | npm run build | Strict type checking and Vite production bundle |
+| npm run build:lab | Bundle the optional pixel effect viewer into `dist/lab/index.html`. Run after the game build |
 | npm run e2e | Playwright against the built HTML on loopback port 4201. Build first. Install Chromium via npx playwright install chromium if /usr/bin/chromium is absent |
 | npm run bench | Seeded simulation benchmark |
 
@@ -70,7 +71,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-22 Vitest checks passed, including projection, touch mapping and overlapping tower selection. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Five Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+26 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Six Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
 ### Performance
 
@@ -108,3 +109,12 @@ The camera follows the defender with north fixed at the top. The wizard starts t
 - `src/ground.ts` bakes the plaza, roads, grass and inlaid compass into a 1,536 × 1,536 texture. `src/plane.ts` samples it one horizontal scanline at a time with nearest-neighbour scaling and reuses the result while the camera is still.
 - `src/horizon.ts` scrolls the sky, clouds, mountains, distant spires, forest and lake at different speeds. `src/scenery.ts` places trees, banners, fire bowls, stones and grass around the arena.
 - `src/render.ts` sorts upright 2D sprites by their ground positions. Large objects fade when they would obscure the wizard. All artwork is generated locally. The camera uses the current canvas dimensions in both orientations.
+
+## Combat animation 0.4
+
+The wizard now winds up during the existing cooldown. His blade extends or staff releases on the actual attack tick, then the hat, cape and beard follow through. Faster attacks shorten recovery. Walking cycles follow distance travelled. Movement speed, damage, attack range and save format are unchanged.
+
+- `src/art.ts` shares the grip and staff positions between poses and effects. `src/motion.ts` blends each projectile's painted origin towards the target's body as the simulated shot travels. Shots already in flight on load use a neutral height until impact.
+- `src/combatArt.ts` draws sword crescents, charging orbits, bolt trails and branching electrical links. `src/crystal.ts` caches 16 frames of a rotating, layered gem for the keep and XP drops.
+- `src/impacts.ts` draws each burst from its age and target ID. Visual sampling never consumes gameplay random numbers. The renderer keeps up to 48 recent contacts, with detailed effects on up to 16 visible hits at once or four at low frame rates. Switching off Full particles gives short contact glints. The system reduced-motion preference also suppresses camera shake, enemy recoil, crystal rotation and large blade sweeps.
+- The optional **Impact Lab** uses the same seven weapon effects and three combination effects as combat. Visit `/tools/` in the development server or open the separate lab build. Choose a seed and compare the effects at the same point on the timeline. Drag to pause, use the arrow keys for 1 ms steps or play at 0.1× to 1× speed. The lab has no access to run state and writes no saves.
