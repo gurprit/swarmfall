@@ -1,3 +1,6 @@
+import { forgeSprite, foeSprite } from "./forgeArt";
+import { draw as arcane, elements } from "./arcaneForge";
+import { chapter } from "./data";
 import { cast, bolt, discharge, sword } from "./combatArt";
 import { crystals } from "./crystal";
 import { drawImpact } from "./impacts";
@@ -18,14 +21,30 @@ import {
   citadel,
   surface,
 } from "./art";
-const frames = Array.from({ length: 13 }, (_, i) =>
-  Array.from({ length: 8 }, (_, f) => sprite(i, f)),
+const sequence = (fn: (f: number) => HTMLCanvasElement) =>
+  Array.from({ length: 8 }, (_, i) => fn(i));
+const frames = Array.from({ length: 18 }, (_, i) =>
+  sequence((f) => (i < 13 ? sprite(i, f) : foeSprite(i - 7, f))),
 );
-export const art = frames.map((row) => row[0]);
+const forgeFrames = Array.from({ length: 16 }, (_, i) =>
+  sequence((f) => forgeSprite(i + 7, f)),
+);
+export const art = [
+  ...frames.slice(0, 7).map((row) => row[0]),
+  ...forgeFrames.map((row) => row[0]),
+];
+export const enemyArt = frames.slice(7).map((row) => row[0]);
+export const iconFrame = (k: number, f: number) => forgeFrames[k - 7][f % 8];
 const turrets = [1, 2, 3].map((l) =>
-  frames
-    .slice(0, 6)
-    .map((row, i) => (l === 1 ? row : row.map((_, f) => sprite(i, f, l)))),
+  Array.from({ length: 10 }, (_, i) =>
+    i < 7
+      ? l === 1
+        ? frames[i]
+        : sequence((f) => sprite(i, f, l))
+      : l === 1
+        ? forgeFrames[i - 7]
+        : sequence((f) => forgeSprite(i, f, l)),
+  ),
 );
 const fort = frames[0].map((_, f) => citadel(f));
 const poses = new Map<string, HTMLCanvasElement>();
@@ -48,7 +67,13 @@ function wizard(
 const launches = new WeakMap<Point, Launch>();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function mobSize(m: Mob) {
-  return m.k === 5 ? 124 : m.elite ? 75 : [44, 48, 62, 54, 52][m.k];
+  return m.champion
+    ? 105
+    : m.k === 5
+      ? 124
+      : m.elite
+        ? 75
+        : [44, 48, 62, 54, 52, 124, 56, 58, 56, 78][m.k];
 }
 function contactHeight(p: Point) {
   return "elite" in p ? mobSize(p as Mob) * 0.43 : 44;
@@ -211,6 +236,8 @@ function remember(p: Point & { id?: number }) {
 }
 export function snapshot(g: Game) {
   remember(g.hero);
+  for (const u of g.forge.units) remember(u);
+  for (const u of g.forge.orbits) remember(u);
   for (const m of g.mobs) remember(m);
   for (const a of g.shots) remember(a);
   for (const d of g.drops) if (d.pullTime) remember(d);
@@ -308,7 +335,11 @@ export function effect(a: Point, b: Point, k: number, r = 0, label = "") {
       g = audio.createGain(),
       t = audio.currentTime;
     o.type = damage && (k === 1 || k === 3) ? "sawtooth" : "triangle";
-    o.frequency.value = [520, 110, 830, 165, 950, 240, 640][k];
+    o.frequency.value =
+      [
+        520, 110, 830, 165, 950, 240, 640, 320, 715, 535, 195, 310, 1190, 85,
+        890, 410, 140,
+      ][k] ?? 430;
     o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
     g.gain.value = settings.volume * (damage ? 0.00042 : 0.001);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
@@ -378,6 +409,26 @@ export function render(
     clock,
     camera.project(0, -1550).y - camera.horizon,
   );
+
+  const zone = chapter(g.n);
+  if (zone) {
+    c.fillStyle = ["", "#24277b69", "#329bd04a", "#9c14485c"][zone];
+    c.fillRect(0, 0, W, H);
+    if (detail) {
+      for (let j = 0; j < 96; j++) {
+        const t = clock * (zone === 2 ? 42 : 24) + j * 133;
+        const px = (j * 257 + Math.sin(t / 32) * 15 - hx * 0.12 + 2 * W) % W;
+        const py = zone === 2 ? t % H : H - (t % H);
+        b(
+          px,
+          py,
+          zone === 2 ? 3 : 2,
+          zone === 3 ? 6 : 3,
+          ["", "#94fff4cc", "#ecffffdf", "#ff914dcc"][zone],
+        );
+      }
+    }
+  }
 
   // Ground markings follow the same projection as the flagstones. Clip paths
   // below the viewport before projecting, so wide rings cannot wrap into the sky.
@@ -497,6 +548,16 @@ export function render(
     actors.push({
       p,
       draw: () => {
+        if (drop.k >= 10) {
+          shadow(32);
+          c.translate(0, -18 + pulse * 3);
+          c.drawImage(glows[drop.k], -32, -32, 64, 64);
+          b(-16, -16, 32, 32, "#110f2c");
+          c.strokeStyle = weapons[drop.k].color;
+          c.strokeRect(-16, -16, 32, 32);
+          c.drawImage(iconFrame(drop.k, frame), -16, -16, 32, 32);
+          return;
+        }
         const color = [
           "#75f9cf",
           "#ffcb59",
@@ -602,6 +663,11 @@ export function render(
             : 0;
         if (!low) shadow(size * 0.82);
         if (obscuresHero(p, size * 0.7, size * 0.8)) c.globalAlpha = 0.62;
+        if (m.champion) {
+          c.drawImage(glows[0], -70, -126, 140, 140);
+          b(-14, -94, 28, 6, "#ffac38");
+          for (const x of [-14, -3, 8]) b(x, -101, 6, 10, "#ffe369");
+        }
         const hit = flashes.get(m);
         const age = hit && hit.id === m.id ? clock - hit.time : Infinity;
         // Pivot the body around its planted feet. No gameplay displacement.
@@ -612,7 +678,16 @@ export function render(
             (m.k === 5 ? 0.07 : 0.17);
           c.rotate(lean * (m.x >= hx ? 1 : -1));
         }
-        c.drawImage(frames[7 + m.k][f], -size / 2, -size * 0.86, size, size);
+        const skin = m.k === 5 && g.n >= 20 ? 10 : m.k;
+        if (m.k === 8) c.translate(0, -10 - pulse * 4);
+        if (m.k === 7 && m.cd < 0) c.translate(0, Math.sin(m.cd * 10) * 13);
+        c.drawImage(
+          frames[7 + skin][m.k === 8 && m.ice <= 0 ? frame : f],
+          -size / 2,
+          -size * 0.86,
+          size,
+          size,
+        );
         if (hit && age < 0.085 && !reducedMotion.matches)
           c.drawImage(glows[hit.k], -size / 2, -size * 0.86, size, size);
         c.restore();
@@ -625,6 +700,79 @@ export function render(
       },
     });
   }
+  function drawAlly(u: import("./forge").ForgeUnit) {
+    if (u.k === 9) return;
+    const o = previous.get(u);
+    const x = u.x + ((o?.x ?? u.x) - u.x) * (1 - alpha);
+    const y = u.y + ((o?.y ?? u.y) - u.y) * (1 - alpha);
+    const p = camera.project(x, y);
+    const k = u.k;
+    const size = [48, 58, 37, 74, 39, 38, 45, 55, 26, 55, 31, 18][k - 10];
+    if (!visible(p, size + 30, size + u.lift + 30)) return;
+    const grounded = k === 10 || k === 11 || k === 17 || k === 20;
+    const colorId = k >= 17 ? [7, 8, 13, 11, 16][k - 17] : k;
+    if (k === 12 || k === 20)
+      circle(u, k === 12 ? 46 : 30, weapons[colorId].color);
+    if (detail && k >= 14 && k <= 16) {
+      for (let j = 1; j <= 8; j++) {
+        const a = u.angle - j * (k === 15 ? -0.05 : 0.05),
+          r = k === 16 ? 115 : weapons[k].r;
+        const q = camera.project(
+          hx + Math.cos(a) * r,
+          hy + Math.sin(a) * r,
+          u.lift,
+        );
+        if (visible(q, 10, 10))
+          b(
+            q.x,
+            q.y,
+            (6 - j * 0.55) * q.scale,
+            3 * q.scale,
+            weapons[k].color + "aa",
+          );
+      }
+    }
+    actors.push({
+      p,
+      draw: () => {
+        if (grounded || detail) shadow(size * 0.65);
+        c.translate(0, -u.lift);
+        if (detail)
+          c.drawImage(
+            glows[colorId],
+            -size,
+            -size * (grounded ? 1.4 : 1),
+            size * 2,
+            size * 2,
+          );
+        if (k === 14) c.rotate(u.angle + Math.PI / 4);
+        else if (k === 13) {
+          if (accents)
+            arcane(c, {
+              from: { x: 0, y: 0 },
+              to: { x: 0, y: 0 },
+              element: "shadow",
+              t: u.age * 0.45,
+              tier: u.rank,
+              colors: ["#bcff5a", "#91ffef"],
+            });
+          c.rotate(Math.atan2(Math.sin(u.angle) * 0.62, Math.cos(u.angle)));
+          if (Math.cos(u.angle) < 0) c.scale(1, -1);
+        } else if (k !== 12 && Math.cos(u.angle) < 0) c.scale(-1, 1);
+        if (k === 17 && u.cd > 0.36) c.rotate((u.cd - 0.36) * 1.5);
+        if (k === 20 && u.life < 0.25) c.scale(1.22, 1.22);
+        c.drawImage(
+          iconFrame(k, Math.floor(u.age * 14)),
+          -size / 2,
+          -size * (grounded ? 0.86 : 0.5),
+          size,
+          size,
+        );
+      },
+    });
+  }
+  for (const u of g.forge.orbits) drawAlly(u);
+  for (const u of g.forge.units) drawAlly(u);
   actors.push({
     p: hero,
     draw: () => {
@@ -706,6 +854,7 @@ export function render(
     }
     c.restore();
   }
+  let burstsLeft = 8;
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i],
       color = weapons[e.k].color;
@@ -740,6 +889,21 @@ export function render(
           b(q.x, q.y, 4 * q.scale, 4 * q.scale, j % 2 ? "#ff6762" : "#ffd889");
       }
       continue;
+    }
+    if (e.k >= 7 && e.r >= 40 && visible(p, 190, 180) && burstsLeft-- > 0) {
+      const point = { x: p.x, y: p.y - 20 * p.scale };
+      arcane(
+        c,
+        {
+          from: point,
+          to: point,
+          t: 0.6 + (age / 0.42) * 0.4,
+          element: elements[e.k],
+          tier: e.k === 12 || e.k === 13 ? 3 : 2,
+          seed: Math.round(e.x + e.y),
+        },
+        { reduced: !detail, density: 0.65 },
+      );
     }
     if (e.r) {
       const r = e.r * (1 - remaining * 1.8);
@@ -800,14 +964,27 @@ export function render(
       const b = camera.project(e.end.x, Math.min(near, e.end.y), e.endLift);
       c.save();
       c.translate(a.x, a.y);
-      discharge(
-        c,
-        b.x - a.x,
-        b.y - a.y,
-        age,
-        Math.round(e.x + e.end.y),
-        detail,
-      );
+      if (e.k === 13) {
+        c.strokeStyle = color;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(
+          (b.x - a.x) / 2,
+          (b.y - a.y) / 2 + Math.sin(age * 35) * 14,
+          b.x - a.x,
+          b.y - a.y,
+        );
+        c.stroke();
+      } else
+        discharge(
+          c,
+          b.x - a.x,
+          b.y - a.y,
+          age,
+          Math.round(e.x + e.end.y),
+          detail,
+        );
       c.restore();
     }
     if (e.label && visible(p, 120, 90))
@@ -891,7 +1068,7 @@ export function render(
       color,
     );
   }
-  for (const m of g.mobs) dot(m, "#ff6367", m.k === 5 ? 7 : 2);
+  for (const m of g.mobs) dot(m, "#ff6367", m.k === 5 ? 7 : m.k >= 6 ? 4 : 2);
   for (const t of g.towers) dot(t, "#ffd173", 3);
   dot(home, "white", 6);
   dot(g.hero, "#43ffc1", 5);

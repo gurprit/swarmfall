@@ -1,3 +1,5 @@
+import { forgeSprite } from "../src/forgeArt";
+import { elements, draw } from "../src/arcaneForge";
 import { sprite, surface } from "../src/art";
 import { weapons } from "../src/data";
 import { drawImpact } from "../src/impacts";
@@ -8,7 +10,7 @@ const names = [
   "Overload",
   "Cluster Destruction",
 ];
-const kinds = [0, 1, 2, 3, 4, 5, 6, 1, 2, 3];
+const kinds = [...weapons.map((_, k) => k), 1, 2, 3];
 document.body.innerHTML = `
 <style>
 *{box-sizing:border-box}
@@ -24,7 +26,7 @@ button,select{color:inherit;background:#211e36;border:1px solid #564960;border-b
 button:hover,select:hover{border-color:#ecb565}
 button[aria-pressed=true]{background:#40304a;border-color:#ffbd60;color:#ffcf84}
 :focus-visible{outline:3px solid #68e8e5;outline-offset:2px}
-nav{display:grid;gap:5px}
+nav{display:grid;gap:5px;max-height:72vh;overflow:auto}
 nav button{font-size:14px;text-align:left;gap:6px}
 nav button:nth-child(n+8){background-image:linear-gradient(90deg,#7660d137,transparent)}
 canvas{image-rendering:pixelated}
@@ -97,17 +99,32 @@ stage.drawImage(sprite(9, 0, 1, false), 54, 21, 52, 52);
 function paint() {
   const ms = Math.round(age);
   c.drawImage(stage.canvas, 0, 0);
-  drawImpact(
-    c,
-    80,
-    47,
-    1,
-    kinds[chosen],
-    age / 1000,
-    Number(seed.value),
-    !reduced.checked,
-    chosen >= 7 ? names[chosen] : undefined,
-  );
+  if (kinds[chosen] >= 7) {
+    draw(
+      c,
+      {
+        from: { x: 25, y: 49 },
+        to: { x: 80, y: 47 },
+        t: age / 600,
+        seed: Number(seed.value),
+        element: elements[chosen],
+        tier: 2,
+        colors: [weapons[chosen].color, "#ffce50"],
+      },
+      { reduced: reduced.checked },
+    );
+  } else
+    drawImpact(
+      c,
+      80,
+      47,
+      1,
+      kinds[chosen],
+      age / 1000,
+      Number(seed.value),
+      !reduced.checked,
+      chosen >= weapons.length ? names[chosen] : undefined,
+    );
   seek.value = String(ms);
   get("time").textContent =
     (ms >= (reduced.checked ? 120 : 420) ? "Rest · " : "") +
@@ -128,6 +145,7 @@ names.forEach((name, i) => {
   const icon = surface(32, 32);
   icon.imageSmoothingEnabled = false;
   if (i < 7) icon.drawImage(sprite(i), 0, 0, 32, 32);
+  else if (i < weapons.length) icon.drawImage(forgeSprite(i, 0), 0, 0, 32, 32);
   else drawImpact(icon, 16, 16, 0.53, kinds[i], 0.14, 1, true, name);
   button.append(icon.canvas, name);
   button.onclick = () => select(i);
