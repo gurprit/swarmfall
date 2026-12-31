@@ -33,6 +33,9 @@ input,
 .overlay,
 .menu,
 .panel,
+.hud,
+.dock,
+.info,
 #stick,
 details {
   pointer-events: auto;
@@ -203,6 +206,14 @@ input {
   background: #493041;
   color: #ffcf80;
 }
+@media (max-width: 520px) {
+  .stick-choice label {
+    flex-direction: column;
+    padding: 6px 2px;
+    gap: 3px;
+    font-size: 14px;
+  }
+}
 input[type="radio"],
 input[type="checkbox"] {
   width: 22px;
@@ -282,7 +293,6 @@ b,
   display: none;
 }
 #stick {
-  display: none;
   position: absolute;
   --stick-inset: 20px;
   top: 46%;
@@ -294,15 +304,29 @@ b,
   background: #14132d88;
   border: 2px solid #fff6;
 }
-main[data-stick="left"] #stick {
+main[data-stick="left"] #stick:not(.floating) {
   left: var(--stick-inset);
   right: auto;
 }
+#stick.floating {
+  pointer-events: none;
+  right: auto;
+  transform: translate(-50%, -50%);
+  background: #0b122c66;
+  border-color: #d3ffef99;
+  box-shadow: 0 0 0 2px #0a0c2155;
+}
 #stick i {
+  pointer-events: none;
   position: absolute;
   inset: 27%;
   border-radius: 50%;
   background: #fff8;
+}
+#stick.floating i {
+  background: #bcffeb9c;
+  border: 2px solid #edfffbba;
+  box-shadow: 0 2px 4px #1013286b;
 }
 details {
   position: absolute;
@@ -313,9 +337,9 @@ details {
 details input {
   width: 75px;
 }
-@media (pointer: coarse) {
-  #stick {
-    display: block;
+@media (pointer: fine), (pointer: none) {
+  #stick:not(.floating) {
+    display: none;
   }
 }
 @media (max-width: 700px) {
@@ -447,6 +471,7 @@ main {
   overflow: hidden;
 }
 #world canvas {
+  -webkit-touch-callout: none;
   display: block;
   width: 100% !important;
   height: 100% !important;
@@ -644,5 +669,18 @@ meter::-moz-meter-bar {
     padding: 4px 12px;
     margin: 0;
     min-height: 40px;
+  }
+}
+@media (max-height: 360px) and (min-width: 530px) {
+  .panel:has(.stick-choice) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 15px;
+  }
+  .panel:has(.stick-choice) > :is(h2, fieldset, button) {
+    grid-column: 1 / -1;
+  }
+  .panel:has(.stick-choice) button {
+    justify-self: center;
   }
 }

@@ -1,6 +1,6 @@
 import { Perspective } from "../src/projection";
-import { Game } from "../src/game";
-import { test, expect } from "@playwright/test";
+import { Game, type Point } from "../src/game";
+import { test, expect, type Page } from "@playwright/test";
 const url = "http://127.0.0.1:4201";
 for (const mobile of [false, true])
   test(
@@ -57,7 +57,7 @@ test("rotate while placing towers and fighting", async ({ browser }) => {
           ]),
       )
       .toEqual([width, height]);
-    await expect(page.locator("#stick")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#stick")).toBeHidden();
   }
   await rotate(844, 390);
   await page.touchscreen.tap(542, 151);
@@ -207,7 +207,98 @@ test("reduced motion keeps attack poses, projectile hits and saved progress", as
   await page.close();
 });
 
-test("touch stick defaults right and remembers its side across reload and rotation", async ({
+// Playwright's touchscreen.tap() cannot keep a finger down between events.
+async function touchInput(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  return (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    ...touchPoints: Point[]
+  ) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+}
+
+async function expectStickAt(page: Page, x: number, y: number) {
+  const stick = page.locator("#stick");
+  await expect(stick).toBeVisible();
+  const box = (await stick.boundingBox())!;
+  expect(box.x + box.width / 2).toBeCloseTo(x, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(y, 0);
+}
+
+test("floating stick separates dragging and cancellation from tower taps", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const touch = await touchInput(page);
+  const stick = page.locator("#stick");
+  await page.goto(url);
+  await page.tap("#play");
+  await page.tap("#tower0");
+  await expect(stick).toBeHidden();
+  await touch("touchStart", { x: 100, y: 378 });
+  await expectStickAt(page, 100, 378);
+  await touch("touchMove", { x: 160, y: 378 });
+  await touch("touchEnd");
+  await expect(stick).toBeHidden();
+  await expect(page.locator(".info")).toContainText("Tap terrain");
+
+  await touch("touchStart", { x: 290, y: 400 });
+  await expectStickAt(page, 290, 400);
+  await touch("touchCancel");
+  await expect(stick).toBeHidden();
+  await expect(page.locator(".info")).toContainText("Tap terrain");
+  await touch("touchStart", { x: 290, y: 400 });
+  await expectStickAt(page, 290, 400);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(stick).toBeHidden();
+  await touch("touchEnd");
+  await expect(page.locator(".info")).toContainText("Tap terrain");
+  await page.touchscreen.tap(290, 400);
+  await expect(page.locator("#build")).toBeVisible();
+  await expect(stick).toBeHidden();
+  await page.close();
+});
+
+test("floating stick steers through turns in combat and clears on rotation", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 844, height: 390 },
+  });
+  const touch = await touchInput(page);
+  const hero = () => page.evaluate(() => JSON.parse(localStorage.run).hero);
+  await page.goto(url);
+  await page.tap("#play");
+  await page.tap("#start");
+  const before = await hero();
+  await touch("touchStart", { x: 620, y: 210 });
+  await expectStickAt(page, 620, 210);
+  await touch("touchMove", { x: 660, y: 210 });
+  await page.waitForTimeout(200);
+  await touch("touchMove", { x: 620, y: 170 });
+  await page.waitForTimeout(200);
+  await touch("touchEnd");
+  await expect(page.locator("#stick")).toBeHidden();
+  await page.tap("#pause");
+  const after = await hero();
+  expect(after.x).toBeGreaterThan(before.x);
+  expect(after.y).toBeLessThan(before.y);
+
+  await page.tap("#resume");
+  await touch("touchStart", { x: 130, y: 190 });
+  await expectStickAt(page, 130, 190);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#stick")).toBeHidden();
+  await touch("touchEnd");
+  await page.close();
+});
+
+test("fixed touch stick remembers its side across reload and rotation", async ({
   browser,
 }) => {
   const page = await browser.newPage({
@@ -216,7 +307,11 @@ test("touch stick defaults right and remembers its side across reload and rotati
     viewport: { width: 390, height: 844 },
   });
   await page.addInitScript(() => {
-    localStorage.settings ??= JSON.stringify({ shake: false, volume: 10 });
+    localStorage.settings ??= JSON.stringify({
+      shake: false,
+      volume: 10,
+      stickSide: "left",
+    });
   });
   async function checkLayout(side: "left" | "right") {
     const stick = page.locator("#stick");
@@ -254,8 +349,9 @@ test("touch stick defaults right and remembers its side across reload and rotati
   }
   await page.goto(url);
   await page.tap("#settings");
-  await expect(page.locator("#stickRight")).toBeChecked();
+  await expect(page.locator("#stickFloating")).toBeChecked();
   await expect(page.locator("#shake")).not.toBeChecked();
+  await page.tap("#stickRight");
   await page.tap("#back");
   await page.tap("#play");
   await checkLayout("right");

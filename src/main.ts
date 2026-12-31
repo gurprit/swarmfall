@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import "./style.css";
 import { Game, Point, Tower, dist, startPoint } from "./game";
 import { weapons, upgrades } from "./data";
+import { Joystick } from "./joystick";
 import {
   art,
   bindWizard,
@@ -21,10 +22,10 @@ let game: Game | null = null,
   focus: Tower | undefined,
   ghost: Point | undefined,
   tutorial = 0,
-  joy = { x: 0, y: 0 },
   fps = 60,
   saveTime = 0;
 const keys = new Set<string>();
+const joy = new Joystick();
 function save() {
   if (!game || debug) return;
   if (game.phase === "dead") localStorage.removeItem("run");
@@ -53,6 +54,7 @@ function menu() {
     "</div>";
 }
 function panel(title: string, html: string) {
+  joy.reset();
   main.innerHTML =
     '<section class="overlay"><div class="panel"><h2>' +
     title +
@@ -64,9 +66,10 @@ function options() {
   panel(
     "Settings",
     `<fieldset class="stick-choice">
-      <legend>Joystick side</legend>
-      <label><input type="radio" name="stickSide" id="stickLeft" value="left">Left</label>
-      <label><input type="radio" name="stickSide" id="stickRight" value="right">Right</label>
+      <legend>Touch joystick</legend>
+      <label><input type="radio" name="stickMode" id="stickFloating" value="floating">Floating</label>
+      <label><input type="radio" name="stickMode" id="stickLeft" value="left">Fixed left</label>
+      <label><input type="radio" name="stickMode" id="stickRight" value="right">Fixed right</label>
     </fieldset>` +
       (["shake", "particles", "numbers"] as const)
         .map(
@@ -84,13 +87,15 @@ function options() {
       settings.volume +
       '"></label><button id="back">Back</button>',
   );
-  for (const side of ["left", "right"] as const) {
+  for (const mode of ["floating", "left", "right"] as const) {
     const radio = main.querySelector<HTMLInputElement>(
-      `input[name="stickSide"][value="${side}"]`,
+      `input[name="stickMode"][value="${mode}"]`,
     )!;
-    radio.checked = settings.stickSide === side;
+    radio.checked =
+      mode === (settings.floatingStick ? "floating" : settings.stickSide);
     radio.onchange = () => {
-      settings.stickSide = side;
+      settings.floatingStick = mode === "floating";
+      if (mode !== "floating") settings.stickSide = mode;
       localStorage.settings = JSON.stringify(settings);
     };
   }
@@ -123,7 +128,7 @@ function begin(g: Game, teach = false) {
 }
 function screen() {
   const g = game!;
-  joy = { x: 0, y: 0 };
+  joy.reset();
   keys.clear();
   save();
   if (g.phase === "choose") {
@@ -162,7 +167,7 @@ function screen() {
     return;
   }
   main.innerHTML =
-    '<div class="hud"><canvas width="32" height="32" id="portrait" aria-label="Defender"></canvas><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick"><i></i></div>' +
+    '<div class="hud"><canvas width="32" height="32" id="portrait" aria-label="Defender"></canvas><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick" aria-hidden="true"><i></i></div>' +
     (g.phase === "prep"
       ? '<div class="info"></div><button class="gold" id="start">Start Wave</button><div class="dock">' +
         weapons
@@ -195,26 +200,12 @@ function screen() {
       : "");
   main.dataset.stick = settings.stickSide;
   const stick = el("stick");
-  stick.onpointerdown = (e) => {
-    stick.setPointerCapture(e.pointerId);
-    drag(e);
-  };
-  function drag(e: PointerEvent) {
-    const r = stick.getBoundingClientRect(),
-      x = e.clientX - r.x - r.width / 2,
-      y = e.clientY - r.y - r.height / 2,
-      d = Math.max(36, Math.hypot(x, y));
-    joy = { x: x / d, y: y / d };
-    stick.querySelector("i")!.style.transform =
-      "translate(" + joy.x * 36 + "px," + joy.y * 36 + "px)";
+  if (settings.floatingStick) {
+    stick.classList.add("floating");
+    stick.hidden = true;
+  } else {
+    stick.onpointerdown = (e) => joy.start(e, stick);
   }
-  stick.onpointermove = (e) => {
-    if (stick.hasPointerCapture(e.pointerId)) drag(e);
-  };
-  stick.onlostpointercapture = () => {
-    joy = { x: 0, y: 0 };
-    stick.querySelector("i")!.style.transform = "";
-  };
   info();
   hud();
 }
@@ -298,7 +289,9 @@ function hud() {
       ? bar("Colossus", boss.hp, boss.max)
       : [
           "",
-          "Move with WASD, arrows or the stick",
+          settings.floatingStick
+            ? "Drag on the field to move, or use WASD or arrow keys"
+            : "Move with the joystick, WASD or arrow keys",
           "Select Arrow, tap open ground near the keep, then Build",
           "Start Wave to defend the keep",
           "Approach red dots to fire automatically",
@@ -325,7 +318,7 @@ main.onclick = (e) => {
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. Move with WASD, arrows or the stick. You cast spells at range and swing your sword up close.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
   if (id === "pause") return pause();
@@ -356,18 +349,26 @@ main.onclick = (e) => {
   screen();
 };
 window.onpointerdown = (e) => {
+  const canvas = e.target;
   if (
-    !(e.target instanceof HTMLCanvasElement) ||
-    e.target.id === "portrait" ||
+    !(canvas instanceof HTMLCanvasElement) ||
+    canvas.id === "portrait" ||
     !game ||
     paused ||
-    game.phase !== "prep"
+    (game.phase !== "prep" && game.phase !== "fight")
   )
     return;
-  const canvas = e.target,
-    bounds = canvas.getBoundingClientRect();
-  const sx = ((e.clientX - bounds.left) * canvas.width) / bounds.width,
-    sy = ((e.clientY - bounds.top) * canvas.height) / bounds.height;
+  const tap = () => tapField(canvas, e.clientX, e.clientY);
+  if (settings.floatingStick && e.pointerType === "touch") {
+    joy.start(e, el("stick"), tap);
+  } else tap();
+};
+
+function tapField(canvas: HTMLCanvasElement, clientX: number, clientY: number) {
+  if (!game || paused || game.phase !== "prep") return;
+  const bounds = canvas.getBoundingClientRect();
+  const sx = ((clientX - bounds.left) * canvas.width) / bounds.width,
+    sy = ((clientY - bounds.top) * canvas.height) / bounds.height;
   const { x, y, size } = camera.map;
   if (sx >= x && sx <= x + size && sy >= y && sy <= y + size) return;
   if (kind >= 0) {
@@ -376,7 +377,7 @@ window.onpointerdown = (e) => {
     ghost = p && Math.max(Math.abs(p.x), Math.abs(p.y)) <= 750 ? p : undefined;
   } else focus = camera.towerAt(game.towers, sx, sy);
   info();
-};
+}
 window.onkeydown = (e) => {
   if (e.target instanceof HTMLInputElement) return;
   keys.add(e.code);
@@ -391,11 +392,19 @@ window.onkeydown = (e) => {
   }
 };
 window.onkeyup = (e) => keys.delete(e.code);
-window.onblur = () => {
+function suspendInput() {
+  joy.reset();
   keys.clear();
   if (game?.phase === "fight" && !paused) pause();
+}
+window.addEventListener("blur", suspendInput);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) suspendInput();
+});
+window.onpagehide = () => {
+  joy.reset();
+  save();
 };
-window.onpagehide = save;
 class Arena extends Phaser.Scene {
   acc = 0;
   elapsed = 0;
@@ -437,9 +446,7 @@ class Arena extends Phaser.Scene {
         h = world.clientHeight;
       if (!w || !h) return;
       this.scale.resize(w, h);
-      joy = { x: 0, y: 0 };
-      const knob = document.querySelector<HTMLElement>("#stick i");
-      if (knob) knob.style.transform = "";
+      joy.reset();
     };
     new ResizeObserver(resize).observe(world);
     resize();

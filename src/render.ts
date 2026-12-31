@@ -234,6 +234,7 @@ for (let j = 0; j < 12; j++) {
   brush(18 - half, j, half * 2, 1, "#070e2280");
 }
 export const settings = {
+  floatingStick: true,
   stickSide: "right",
   shake: true,
   particles: true,
@@ -241,6 +242,7 @@ export const settings = {
   volume: 25,
   ...JSON.parse(localStorage.settings || "{}"),
 } as {
+  floatingStick: boolean;
   stickSide: "left" | "right";
   shake: boolean;
   particles: boolean;
