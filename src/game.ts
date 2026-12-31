@@ -72,6 +72,7 @@ export class Game {
   grid = new Grid();
   pool: Mob[] = [];
   byId = new Map<number, Mob>();
+  onAttack?: (angle: number, melee: boolean) => void;
   fx = (a: Point, b: Point, k: number, r = 0, label = "") => {};
   constructor(public seed = Date.now() >>> 0) {}
   rng() {
@@ -237,12 +238,20 @@ export class Game {
       (k === 6
         ? (1 + 0.25 * s[0]) * (this.power > 0 ? 2 : 1)
         : 1 + 0.18 * s[5]);
+    const melee = k === 6 && dist(t, target) <= 70;
+    if (k === 6)
+      this.onAttack?.(Math.atan2(target.y - t.y, target.x - t.x), melee);
     const seen: Mob[] = [];
     const count =
       k === 2 ? 2 + l + s[8] : k === 6 ? 1 + s[2] : k === 0 || k === 3 ? l : 1;
     for (let i = 0; i < count && target; i++) {
       seen.push(target);
-      if (k === 2) {
+      if (melee && i === 0) {
+        // The blade replaces the lead bolt. Bonus projectiles retain their range.
+        this.hit(target, d, 6);
+        target =
+          this.nearest(t, w.r, seen) ?? (target.hp > 0 ? target : undefined);
+      } else if (k === 2) {
         this.fx(seen[i - 1] ?? t, target, k);
         this.impact(target, k, d, l);
         target = this.nearest(target, 142, seen);

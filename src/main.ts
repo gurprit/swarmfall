@@ -4,6 +4,7 @@ import { Game, Point, Tower, dist } from "./game";
 import { weapons, upgrades } from "./data";
 import {
   art,
+  bindWizard,
   camera,
   effect,
   render,
@@ -99,6 +100,7 @@ function pause() {
 function begin(g: Game, teach = false) {
   game = g;
   g.fx = effect;
+  bindWizard(g);
   tutorial = teach ? 1 : 0;
   paused = false;
   clear();
@@ -145,7 +147,7 @@ function screen() {
     return;
   }
   main.innerHTML =
-    '<div class="hud"><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick"><i></i></div>' +
+    '<div class="hud"><canvas width="32" height="32" id="portrait" aria-label="Defender"></canvas><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick"><i></i></div>' +
     (g.phase === "prep"
       ? '<div class="info"></div><button class="gold" id="start">Start Wave</button><div class="dock">' +
         weapons
@@ -307,7 +309,7 @@ main.onclick = (e) => {
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. Move with WASD, arrows or the stick. You fire automatically.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. Move with WASD, arrows or the stick. You cast spells at range and swing your sword up close.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
   if (id === "pause") return pause();
@@ -340,6 +342,7 @@ main.onclick = (e) => {
 window.onpointerdown = (e) => {
   if (
     !(e.target instanceof HTMLCanvasElement) ||
+    e.target.id === "portrait" ||
     !game ||
     paused ||
     game.phase !== "prep"

@@ -138,7 +138,7 @@ export function title() {
     box(335 - j, y, 1, 5, "#e7423a");
   }
   c.imageSmoothingEnabled = false;
-  c.drawImage(defender(0, false), 294, 179, 88, 88);
+  c.drawImage(defender(0, false), 294, 147, 88, 120);
   for (let i = 0; i < 300; i++)
     box(rnd() * 576, 208 + rnd() * 116, 1, rnd() * 2, "#ff793caa");
   return c.canvas;
@@ -410,11 +410,18 @@ export function citadel(f: number) {
   return c.canvas;
 }
 
-// A 44px portrait with a separate stride, armour, casting hand and head.
-function defender(frame: number, running: boolean) {
-  const c = surface(44, 44),
+export type Mood =
+  "calm" | "focused" | "fury" | "hurt" | "critical" | "charged";
+export function defender(
+  frame: number,
+  running: boolean,
+  mood: Mood = "calm",
+  pose: "idle" | "cast" | "slash" = "idle",
+) {
+  const c = surface(44, 60),
     b = paint(c),
     phase = (frame * Math.PI) / 4;
+  c.translate(0, 16);
   const stride = running ? Math.round(2 * Math.sin(phase)) : 0;
   const bounce = running
     ? -Math.abs(stride)
@@ -425,9 +432,9 @@ function defender(frame: number, running: boolean) {
     wine = "#78213a",
     red = "#bd3934",
     silk = "#f4633e",
-    silver = "#dbf4ff",
-    blue = "#32456a",
-    mid = "#6789b0",
+    violet = "#7144ba",
+    indigo = "#352565",
+    trim = "#bd9aff",
     hair = "#211c29",
     rim = "#0d0c19";
   function patch(x: number, y: number, w: number, h: number, col: string) {
@@ -437,81 +444,68 @@ function defender(frame: number, running: boolean) {
   b(8, 39, 26, 2, "#060b19aa");
   b(12, 41, 18, 1, "#060b1966");
   for (const side of [-1, 1]) {
-    const x = side < 0 ? 13 : 23,
+    const x = side < 0 ? 12 : 23,
       y = 36 + side * stride;
-    patch(x, 31, 6, y - 29, blue);
-    b(x + 1, 32, 3, y - 31, mid);
-    patch(x - 1, y, 8, 4, blue);
-    b(x - 1, y, 8, 1, brass);
-    b(x, y + 1, 5, 2, steel);
-    b(x, y + 1, 3, 1, silver);
+    patch(x, y, 8, 4, "#442136");
+    b(x, y, 8, 1, brass);
+    b(x + 4, y + 1, 4, 1, "#bd6446");
   }
   c.translate(0, bounce);
-  // Crimson mantle behind the overlapping breastplate and hip guards.
-  for (let j = 0; j < 14; j++) {
-    const y = 22 + j * 0.55 + Math.sin(phase - j * 0.45) * 1.6;
-    b(14 - j, y, 1, 13 - j * 0.5, wine);
-    b(14 - j, y, 1, 6 - j * 0.23, red);
-    b(14 - j, y + 11 - j * 0.5, 1, 1, silk);
+  // The cape opens behind the robe and ripples from the collar down.
+  for (let j = 0; j < 18; j++) {
+    const wave = Math.sin(phase - j * 0.4);
+    const x = 9 - Math.round(j * 0.45 + wave * 1.5),
+      y = 21 + j;
+    b(x, y, 34 - x, 1, wine);
+    b(x, y, Math.max(2, 13 - x), 1, red);
+    b(x, y, 2, 1, silk);
+    if (j > 15) b(x, y, 11, 1, brass);
   }
-  patch(10, 21, 22, 14, blue);
+  for (let j = 0; j < 16; j++) {
+    const x = 11 - Math.floor(j * 0.22),
+      y = 21 + j;
+    b(x - 1, y, 44 - 2 * x, 1, rim);
+    b(x, y, 42 - 2 * x, 1, indigo);
+    b(x + 2, y, 5, 1, violet);
+    b(36 - x, y, 3, 1, violet);
+    b(x + 1, y, 1, 1, trim);
+    b(40 - x, y, 1, 1, brass);
+    if (j === 14) b(x, y, 42 - 2 * x, 1, brass);
+  }
   for (const side of [-1, 1]) {
-    const left = side < 0;
-    for (let j = 0; j < 10; j++) {
-      const x = left ? 11 + j : 30 - j,
-        y = 23 + Math.floor(j * 0.5);
-      b(x, y, 1, 9, mid);
-      b(x, y, 1, 2, silver);
-      b(x, y + 5, 1, 1, blue);
-      b(x, y + 6, 1, 1, steel);
-      b(x, y + 8, 1, 1, brass);
-    }
-    const hip = left ? 10 : 25;
-    patch(hip, 32, 7, 4, blue);
-    b(hip, 32, 7, 1, silver);
-    b(hip, 33, 5, 2, mid);
-    b(hip, 35, 7, 1, brass);
-    const x = left ? 5 : 30,
-      y = left ? 29 + stride : 27 - stride;
-    patch(x, 23, 6, y - 20, blue);
-    patch(x, y, 6, 5, mid);
-    b(x, y, 6, 1, brass);
-    b(x + 1, y + 1, 4, 1, silver);
-    b(x, y + 3, 6, 1, blue);
-    // Flared pauldrons with gilt rims and inset emeralds.
-    const edge = left ? 2 : 28;
-    for (let j = 0; j < 8; j++) {
-      const inset = [3, 2, 1, 0, 0, 0, 1, 2][j];
-      const w = 12 - inset * 2;
-      b(edge + inset - 1, 19 + j, w + 2, 1, rim);
-      b(
-        edge + inset,
-        19 + j,
-        w,
-        1,
-        [brass, light, silver, steel, mid, blue, brass, rim][j],
-      );
-    }
-    b(edge + 2, 22, 2, 2, silver);
-    patch(edge + 4, 22, 4, 4, brass);
-    b(edge + 5, 22, 2, 5, mint);
-    b(edge + 4, 23, 4, 2, mint);
-    b(edge + 5, 23, 1, 1, light);
+    const x = side < 0 ? 5 : 30;
+    const y =
+      side < 0
+        ? 28 + stride
+        : pose === "cast"
+          ? 22
+          : pose === "slash"
+            ? 25
+            : 27 - stride;
+    patch(x, 21, 7, Math.max(4, y - 18), violet);
+    b(x, 21, 7, 2, brass);
+    b(x + 1, 23, 5, 2, trim);
+    patch(x - 1, y, 9, 3, indigo);
+    b(x - 1, y, 9, 1, brass);
+    b(x + 1, y + 1, 5, 2, mint);
+    patch(x + 2, y + 4, 4, 3, skin);
+    b(x + 2, y + 4, 4, 1, warm);
   }
-  const hand = 27 - stride;
-  patch(35, hand - 7, 2, 14, "#a96432");
-  b(35, hand - 6, 1, 12, brass);
-  patch(33, hand - 7, 6, 2, brass);
-  b(33, hand - 7, 5, 1, light);
-  for (let j = -4; j <= 4; j++) {
-    const w = Math.round((4 - Math.abs(j)) * 0.75);
-    const y = hand - 12 + j + Math.round(Math.cos(phase));
-    b(34 - w, y, 4 + 2 * w, 1, rim);
-    b(35 - w, y, 2 + 2 * w, 1, mint);
-    b(35 - w, y, 1 + w, 1, light);
+  if (pose !== "slash") {
+    const hand = pose === "cast" ? 23 : 28 - stride;
+    patch(36, hand - 9, 2, 17, "#9d5335");
+    b(36, hand - 9, 1, 16, brass);
+    patch(34, hand - 8, 6, 2, brass);
+    b(34, hand - 8, 5, 1, light);
+    for (let j = -4; j <= 4; j++) {
+      const w = Math.round((4 - Math.abs(j)) * 0.75);
+      const y = hand - 13 + j + Math.round(Math.cos(phase));
+      b(35 - w, y, 4 + 2 * w, 1, rim);
+      b(36 - w, y, 2 + 2 * w, 1, mint);
+      b(36 - w, y, 1 + w, 1, light);
+    }
+    b(35, hand + 3, 3, 2, warm);
   }
-  b(34, hand + 1, 3, 3, steel);
-  b(35, hand + 2, 2, 1, blue);
   // Rounded scalp, temples and ears.
   const widths = [
     5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 11, 11, 10, 9, 8,
@@ -580,5 +574,64 @@ function defender(frame: number, running: boolean) {
     b(x + 1, 14, 2, 1, "#a2d4df");
     if (frame === 2) b(x + 2, 15, 1, 1, light);
   }
+  // The face is shared by the battlefield sprite and the live status portrait.
+  const angry = mood === "fury" || mood === "charged";
+  if (mood !== "calm") {
+    for (const x of [11, 23]) {
+      const left = x === 11;
+      for (let j = 0; j < 8; j++) {
+        const tilt = Math.floor((left ? j : 7 - j) / 3);
+        b(x + j + 1, 11 + tilt, 1, 2, rim);
+        if (angry)
+          b(x + j + 1, 14 + tilt, 1, 2, mood === "charged" ? mint : "#ff983c");
+      }
+      if (mood === "hurt" || mood === "critical") {
+        b(x + 1, 14, 8, 3, "#ab5742");
+        b(x + 2, 16, 6, 1, rim);
+        if (mood === "critical") b(x + 4, 15, 3, 2, "#ffe5af");
+      }
+    }
+    if (angry || mood === "hurt") {
+      b(18, 21, 9, 4, rim);
+      b(19, 21, 7, 1, light);
+      b(20, 24, 5, 1, "#ff7854");
+    }
+    if (mood === "critical" || mood === "hurt") {
+      b(13, 20, 2, 2, "#ce4736");
+      b(14, 22, 1, 2, "#ce4736");
+      b(29, 12, 1, 3, "#95edff");
+    }
+  }
+  // Crooked, star-embroidered hat with a jewelled band.
+  for (let j = 0; j < 21; j++) {
+    const y = j - 13,
+      w = 2 + Math.floor(j * 0.53);
+    const x = 21 - Math.round((1 - j / 20) ** 2 * (13 + Math.sin(phase) * 2));
+    b(x - w - 1, y, 2 * w + 2, 1, rim);
+    b(x - w, y, w * 2, 1, indigo);
+    b(x - w, y, w, 1, violet);
+    b(x - w, y, 2, 1, trim);
+    if (j > 15) b(x - w, y, 2 * w, 1, j === 16 || j === 20 ? brass : wine);
+  }
+  for (const [x, y] of [
+    [16, -5],
+    [24, -1],
+    [19, 1],
+  ]) {
+    b(x - 1, y, 3, 1, brass);
+    b(x, y - 1, 1, 3, light);
+  }
+  for (let j = -18; j <= 18; j++) {
+    const y = 7 - Math.floor((j / 10) ** 2);
+    b(21 + j, y, 1, 5, rim);
+    b(21 + j, y, 1, 1, brass);
+    b(21 + j, y + 1, 1, 2, violet);
+  }
+  for (let j = -3; j <= 3; j++) {
+    const w = 3 - Math.abs(j);
+    b(22 - w, 5 + j, 2 * w + 2, 1, brass);
+    b(23 - w, 5 + j, 2 * w, 1, mint);
+  }
+  b(22, 4, 1, 2, light);
   return c.canvas;
 }

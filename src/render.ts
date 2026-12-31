@@ -1,6 +1,15 @@
 import { Game, home, Point, Tower } from "./game";
 import { weapons } from "./data";
-import { paint, sprite, terrain, title, citadel, surface } from "./art";
+import {
+  defender,
+  type Mood,
+  paint,
+  sprite,
+  terrain,
+  title,
+  citadel,
+  surface,
+} from "./art";
 const frames = Array.from({ length: 13 }, (_, i) =>
   Array.from({ length: 8 }, (_, f) => sprite(i, f)),
 );
@@ -10,8 +19,139 @@ const turrets = [1, 2, 3].map((l) =>
     .slice(0, 6)
     .map((row, i) => (l === 1 ? row : row.map((_, f) => sprite(i, f, l)))),
 );
-const idle = frames[6].map((_, f) => sprite(6, f, 1, false));
-const fort = idle.map((_, f) => citadel(f));
+const fort = frames[0].map((_, f) => citadel(f));
+const poses = new Map<string, HTMLCanvasElement>();
+function wizard(
+  f: number,
+  walk: boolean,
+  mood: Mood,
+  pose: "idle" | "cast" | "slash",
+) {
+  const key = [f, walk, mood, pose].join();
+  let img = poses.get(key);
+  if (!img) {
+    img = defender(f, walk, mood, pose);
+    poses.set(key, img);
+  }
+  return img;
+}
+let attackAt = -10,
+  hurtAt = -10,
+  angle = 0,
+  blade = false,
+  reverse = false,
+  lastHp = 100;
+export function bindWizard(g: Game) {
+  attackAt = hurtAt = -10;
+  lastHp = g.hp;
+  reverse = false;
+  g.onAttack = (aim, melee) => {
+    angle = aim;
+    attackAt = clock;
+    blade = melee;
+    if (melee) reverse = !reverse;
+  };
+}
+function animateWizard(c: CanvasRenderingContext2D, g: Game, frame: number) {
+  const age = clock - attackAt;
+  const slashing = blade && age < 0.29,
+    casting = !blade && age < 0.24;
+  if (g.hp < lastHp) hurtAt = clock;
+  lastHp = g.hp;
+  let threats = 0;
+  for (const m of g.mobs) {
+    if (
+      (m.x - g.hero.x) ** 2 + (m.y - g.hero.y) ** 2 < 165 ** 2 &&
+      ++threats >= 4
+    )
+      break;
+  }
+  const mood: Mood =
+    clock - hurtAt < 0.28
+      ? "hurt"
+      : g.hp <= 30
+        ? "critical"
+        : g.power > 0
+          ? "charged"
+          : threats >= 4 || slashing
+            ? "fury"
+            : age < 0.75 || threats
+              ? "focused"
+              : "calm";
+  const f = walking ? Math.floor(clock * 15) % 8 : frame;
+  const img = wizard(
+    f,
+    walking,
+    mood,
+    slashing ? "slash" : casting ? "cast" : "idle",
+  );
+  const portrait = document.getElementById(
+    "portrait",
+  ) as HTMLCanvasElement | null;
+  if (portrait) {
+    const ctx = portrait.getContext("2d")!;
+    ctx.fillStyle = {
+      calm: "#282046",
+      hurt: "#ce3d32",
+      focused: "#52316c",
+      critical: "#812231",
+      fury: "#9f441e",
+      charged: "#08796f",
+    }[mood];
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.drawImage(img, 5, 17, 32, 32, 0, 0, 32, 32);
+    if (portrait.dataset.mood !== mood) {
+      portrait.dataset.mood = mood;
+      portrait.setAttribute("aria-label", "Defender " + mood);
+    }
+  }
+  const direction =
+    slashing || casting ? (Math.cos(angle) < 0 ? -1 : 1) : facing;
+  c.save();
+  c.scale(direction, 1);
+  c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
+  c.drawImage(img, -44, -76, 88, 120);
+  if (casting) {
+    const t = age / 0.24;
+    c.translate(30, -24);
+    c.rotate(t * 2);
+    c.globalAlpha = 1 - t;
+    c.drawImage(glows[4], -34, -34, 68, 68);
+    c.strokeStyle = "#a0fff4";
+    c.lineWidth = 2;
+    for (let j = 0; j < 6; j++) {
+      c.rotate(Math.PI / 3);
+      c.strokeRect(9 + t * 18, -2, 4, 4);
+    }
+  }
+  c.restore();
+  if (slashing) {
+    const t = age / 0.29,
+      sign = reverse ? -1 : 1;
+    const sweep = angle + sign * (1 - (1 - t) ** 3 - 0.5) * 2.65;
+    c.save();
+    c.rotate(sweep);
+    c.globalAlpha = Math.min(1, (1 - t) * 4);
+    for (let j = 0; j < 10; j++) {
+      c.fillStyle = j < 3 ? "#fffac9" : "#65fcf3";
+      c.globalAlpha = (1 - j / 10) * (1 - t);
+      c.fillRect(49 + j, -3, 19 - j, 6);
+      c.rotate(-sign * 0.1);
+    }
+    c.globalAlpha = Math.min(1, (1 - t) * 4);
+    c.rotate(sign);
+    c.fillStyle = "#dd913c";
+    c.fillRect(10, -3, 24, 6);
+    c.fillRect(25, -11, 5, 22);
+    c.fillStyle = "#83d6ed";
+    c.fillRect(30, -5, 33, 10);
+    c.fillStyle = "#fffbea";
+    c.fillRect(30, -5, 33, 5);
+    c.fillRect(63, -3, 5, 6);
+    c.fillRect(68, -1, 4, 2);
+    c.restore();
+  }
+}
 const glows = weapons.map((w) => {
   const ctx = surface(96, 96),
     grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
@@ -302,15 +442,7 @@ export function render(
   }
   c.save();
   c.translate(hx, hy);
-  c.scale(facing, 1);
-  c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
-  c.drawImage(
-    (walking ? frames[6] : idle)[walking ? Math.floor(clock * 15) % 8 : frame],
-    -44,
-    -44,
-    88,
-    88,
-  );
+  animateWizard(c, g, frame);
   c.restore();
   for (const a of g.shots) {
     const o = previous.get(a),
@@ -324,7 +456,16 @@ export function render(
     if (!low) c.drawImage(glows[a.k], -20, -20, 40, 40);
     b(-26, -1, 21, 3, color + "66");
     b(-16, -2, 15, 4, color);
-    if (a.k === 1) {
+    if (a.k === 6) {
+      c.drawImage(glows[4], -21, -21, 42, 42);
+      for (let j = 0; j < 6; j++) {
+        const offset = Math.sin(clock * 35 - j * 0.9) * 5;
+        b(-j * 4, offset, 4, 3, "#43efcf");
+        b(-j * 4, -offset, 4, 3, "#bd92ff");
+      }
+      b(-5, -5, 10, 10, "#56eedd");
+      b(-3, -3, 7, 7, "#ffffec");
+    } else if (a.k === 1) {
       b(-6, -6, 12, 12, "#131529");
       b(-4, -5, 7, 3, color);
       b(-1, -2, 4, 4, "#fff");

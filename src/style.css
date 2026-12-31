@@ -510,3 +510,39 @@ meter::-moz-meter-bar {
     }
   }
 }
+#portrait {
+  width: 54px;
+  height: 54px;
+  border: 2px solid #e7b35c;
+  box-shadow: 0 0 0 2px #0d1021;
+}
+#portrait[data-mood="hurt"],
+#portrait[data-mood="critical"] {
+  border-color: #ff6557;
+}
+#portrait[data-mood="charged"] {
+  border-color: #75ffcf;
+}
+@media (max-width: 740px), (max-height: 530px) {
+  #portrait {
+    width: 40px;
+    height: 40px;
+  }
+  .hud {
+    gap: 4px;
+  }
+  .hud meter {
+    width: min(12vw, 72px);
+  }
+}
+@media (max-width: 375px) {
+  .hud {
+    font-size: 10px;
+    gap: 2px;
+    padding: 4px;
+  }
+  #portrait {
+    width: 34px;
+    height: 34px;
+  }
+}

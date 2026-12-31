@@ -176,3 +176,18 @@ test("opening pressure starts immediately", () => {
   expect(g.left + g.mobs.length).toBe(66);
   expect(g.mobs.every((m) => Math.hypot(m.x, m.y) < 400)).toBe(true);
 });
+test("sword hits immediately at close range and magic travels at distance", () => {
+  const g = new Game(9);
+  const attacks: boolean[] = [];
+  g.onAttack = (_, melee) => attacks.push(melee);
+  const enemy = g.spawn(2, { x: 49, y: 80 });
+  g.index();
+  g.fire(g.hero, dt);
+  expect(enemy.hp).toBeLessThan(enemy.max);
+  expect(g.shots.length).toBe(0);
+  enemy.x = 120;
+  g.index();
+  g.fire(g.hero, 1);
+  expect(g.shots.length).toBe(1);
+  expect(attacks).toEqual([true, false]);
+});

@@ -49,7 +49,7 @@ test("rotate while placing towers and fighting", async ({ browser }) => {
     await expect
       .poll(() =>
         page
-          .locator("canvas")
+          .locator("#world canvas")
           .evaluate((c) => [
             (c as HTMLCanvasElement).width,
             (c as HTMLCanvasElement).height,
@@ -90,7 +90,7 @@ test("wave 10 reward rotation paints both far edges and keeps the hero centered"
   async function checkField(width: number, height: number) {
     await expect
       .poll(() =>
-        page.locator("canvas").evaluate(
+        page.locator("#world canvas").evaluate(
           (node, [w, h]) => {
             const c = node as HTMLCanvasElement;
             const bounds = c.getBoundingClientRect();

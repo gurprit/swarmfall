@@ -70,7 +70,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-19 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Four Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen.
+20 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Four Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen.
 
 ### Performance
 
@@ -95,3 +95,7 @@ These results establish no physical Android FPS claim. Closely packed enemies ma
 ## Visual update 0.2
 
 The renderer interpolates previous and current simulation positions at display refresh, while gameplay stays at 30 ticks per second. Eight cached frames per character animate movement, idle poses, banners and weapon cores. Tower tiers have distinct trim and active lights. Per-shot recoil, pickup trails, hit flashes and particles are presentation-only. Low frame rates reduce decorative effects. The mobile layout and camera continue to use the measured viewport. The new sprites have no effect on placement distances or hit detection.
+
+## Wizard update
+
+The defender automatically swaps the first spell bolt for an immediate sword strike when the nearest target is within 70 world units. Bonus bolts, damage scaling and cooldowns still apply. The animated portrait responds to targeting, four or more nearby enemies, sword strikes, incoming damage, critical health (30 HP or less) and double damage. The hat, cloak, sword and portrait are original pixel artwork.
