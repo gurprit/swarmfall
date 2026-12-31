@@ -1,3 +1,5 @@
+import { attackBeat, flight } from "../src/motion";
+import { drawImpact } from "../src/impacts";
 import { test, expect } from "vitest";
 import { Game, home } from "../src/game";
 import { Perspective } from "../src/projection";
@@ -235,4 +237,111 @@ test("overlapping towers are picked in visible depth order", () => {
   expect(camera.towerAt(g.towers, point.x, point.y - 50 * point.scale)).toBe(
     g.towers[0],
   );
+});
+
+test("auto-attack anticipation fits the cooldown and never delays a hit", () => {
+  expect(attackBeat(2, 0.35, 0.09, false, 239)).toBeUndefined();
+  expect(attackBeat(2, 0.35, 0.09, false, 70)).toMatchObject({
+    pose: "slash",
+    phase: 0,
+  });
+  expect(attackBeat(2, 0.35, 0.09, true, 71)).toMatchObject({
+    pose: "cast",
+    phase: 0,
+  });
+  for (const duration of [0.35, 0.12]) {
+    expect(attackBeat(0, duration, duration, true, 200)).toEqual({
+      pose: "slash",
+      phase: 1,
+      t: 0,
+    });
+    expect(
+      attackBeat(duration * 0.5, duration, duration * 0.5, false, 60)?.phase,
+    ).toBe(2);
+    expect(
+      attackBeat(duration * 0.85, duration, duration * 0.15, true, 160)?.phase,
+    ).toBe(0);
+  }
+});
+
+test("painted flight connects the weapon and the target, including lobbed shots", () => {
+  const from = { x: 100, y: 100 },
+    to = { x: -60, y: 220 };
+  const launch = { dx: -30, lift: 72, distance: 200 };
+  for (const lob of [true, false]) {
+    expect(flight(from, to, launch, 20, lob)).toEqual({
+      x: 70,
+      y: 100,
+      lift: 72,
+    });
+    expect(flight(to, to, launch, 20, lob)).toEqual({ ...to, lift: 20 });
+    expect(flight({ x: 20, y: 160 }, to, launch, 20, lob).lift).toBe(
+      lob ? 84 : 46,
+    );
+  }
+});
+
+test("the launch event samples the muzzle while leaving save and combat unchanged", () => {
+  const g = new Game(3);
+  g.start();
+  g.spawn(2, { x: g.hero.x + 146, y: g.hero.y });
+  const plain = Game.load(g.save());
+  let count = 0;
+  g.onLaunch = (shot, source, target) => {
+    count++;
+    expect(shot.x).toBe(source.x);
+    expect(shot.y).toBe(source.y);
+    expect(shot.target).toBe(target.id);
+  };
+  for (let i = 0; i < 120; i++) {
+    g.tick(dt);
+    plain.tick(dt);
+  }
+  expect(count).toBeGreaterThan(1);
+  expect(g.save()).toBe(plain.save());
+});
+
+test("pixel impacts are distinct, bounded, seekable and expire on time", () => {
+  function sample(kind: number, time: number, detail = true, combo?: string) {
+    const pixels: unknown[] = [];
+    const ctx = {
+      globalAlpha: 1,
+      fillStyle: "",
+      save() {},
+      restore() {},
+      fillRect(...args: number[]) {
+        if (!args.every(Number.isFinite)) throw Error("Invalid pixel geometry");
+        pixels.push([this.fillStyle, ...args]);
+      },
+    };
+    drawImpact(
+      ctx as unknown as CanvasRenderingContext2D,
+      128,
+      128,
+      1.5,
+      kind,
+      time,
+      92,
+      detail,
+      combo,
+    );
+    return pixels;
+  }
+  const frames = new Set<string>();
+  for (let k = 0; k < 7; k++) {
+    const first = sample(k, 0.08);
+    frames.add(JSON.stringify(first));
+    expect(first.length).toBeGreaterThan(sample(k, 0.08, false).length);
+    for (const t of [0, 0.14, 0.23, 0.38])
+      expect(sample(k, t).length).toBeLessThan(100);
+    expect(sample(k, 0.42)).toEqual([]);
+    expect(sample(k, 0.08)).toEqual(first);
+  }
+  expect(frames.size).toBe(7);
+  for (const [k, label] of [
+    [1, "Shatter"],
+    [2, "Overload"],
+    [3, "Cluster destruction"],
+  ] as const)
+    expect(sample(k, 0.12, true, label)).not.toEqual(sample(k, 0.12));
 });

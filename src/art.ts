@@ -319,30 +319,54 @@ export function citadel(f: number) {
   b(28, 46, 12, 15, ink);
   b(30, 44, 8, 15, ink);
   for (let i = 0; i < 4; i++) b(29 + i * 3, 47, 1, 10, "#775847");
-  for (let j = -6; j <= 6; j++) {
-    const w = Math.floor((6 - Math.abs(j)) * 0.8);
-    b(33 - w, 9 + j + Math.sin(t) * 2, w * 2 + 2, 1, mint);
-    b(33 - w, 9 + j + Math.sin(t) * 2, w + 1, 1, light);
-  }
   return c.canvas;
 }
 
 export type Mood =
   "calm" | "focused" | "fury" | "hurt" | "critical" | "charged";
+// Attack keyframes are in sprite pixels, relative to the same origin as the
+// face and robe. Keep the grip locked while the secondary motion cycles.
+const attacks = {
+  slash: [
+    { lean: -2, dip: 2, drag: 4, grip: [34, 17], off: [7, 33] },
+    { lean: 3, dip: 0, drag: -5, grip: [40, 24], off: [5, 25] },
+    { lean: 1, dip: 2, drag: 3, grip: [35, 34], off: [9, 29] },
+  ],
+  cast: [
+    { lean: -2, dip: 1, drag: 2, grip: [34, 30], off: [6, 24] },
+    { lean: 2, dip: -1, drag: -4, grip: [39, 20], off: [5, 31] },
+    { lean: 0, dip: 1, drag: 2, grip: [37, 27], off: [8, 33] },
+  ],
+} as const;
+const crystalHeight = 16;
+export function weaponAnchor(pose: "cast" | "slash", phase: 0 | 1 | 2) {
+  const [x, y] = attacks[pose][phase].grip;
+  // The sprite origin is 16 pixels down in the 44 x 60 sheet. It renders
+  // at double scale from (-44, -76) before the facing transform.
+  return {
+    x: 2 * x - 44,
+    y: 2 * (y - (pose === "cast" ? crystalHeight : 0)) - 44,
+  };
+}
+
 export function defender(
   frame: number,
   running: boolean,
   mood: Mood = "calm",
   pose: "idle" | "cast" | "slash" = "idle",
+  phase: 0 | 1 | 2 = 0,
 ) {
   const c = surface(44, 60),
     b = paint(c),
-    phase = (frame * Math.PI) / 4;
+    cycle = (frame * Math.PI) / 4;
+  const strike = pose === "idle" ? undefined : attacks[pose][phase];
+  const lean = strike?.lean ?? 0,
+    drag = strike?.drag ?? 0;
   c.translate(0, 16);
-  const stride = running ? Math.round(2 * Math.sin(phase)) : 0;
+  const stride = running ? Math.round(2 * Math.sin(cycle)) : 0;
   const bounce = running
     ? -Math.abs(stride)
-    : Math.min(0, Math.round(Math.sin(phase)));
+    : Math.min(0, Math.round(Math.sin(cycle)));
   const skin = "#c8784b",
     warm = "#e99a60",
     shadow = "#90432f",
@@ -367,18 +391,24 @@ export function defender(
     b(x, y, 8, 1, brass);
     b(x + 4, y + 1, 4, 1, "#bd6446");
   }
-  c.translate(0, bounce);
+  c.translate(0, strike?.dip ?? bounce);
   // The cape opens behind the robe and ripples from the collar down.
-  for (let j = 0; j < 18; j++) {
-    const wave = Math.sin(phase - j * 0.4);
-    const x = 9 - Math.round(j * 0.45 + wave * 1.5),
+  for (let j = 0; j < (drag < 0 ? 16 : 18); j++) {
+    const wave = Math.sin(cycle - j * 0.4);
+    const tail = 9 - Math.round(j * 0.45 + wave * 1.5);
+    const x = strike
+        ? Math.max(0, tail + lean + Math.round((drag * j) / 10))
+        : tail,
       y = 21 + j;
     b(x, y, 34 - x, 1, wine);
     b(x, y, Math.max(2, 13 - x), 1, red);
     b(x, y, 2, 1, silk);
     if (j > 15) b(x, y, 11, 1, brass);
   }
+  // Lean from the shoulders while keeping the hem over both boots.
   for (let j = 0; j < 16; j++) {
+    const shift = Math.round(lean * (1 - j / 15));
+    c.translate(shift, 0);
     const x = 11 - Math.floor(j * 0.22),
       y = 21 + j;
     b(x - 1, y, 44 - 2 * x, 1, rim);
@@ -388,41 +418,38 @@ export function defender(
     b(x + 1, y, 1, 1, trim);
     b(40 - x, y, 1, 1, brass);
     if (j === 14) b(x, y, 42 - 2 * x, 1, brass);
+    c.translate(-shift, 0);
   }
-  for (const side of [-1, 1]) {
-    const x = side < 0 ? 5 : 30;
-    const y =
-      side < 0
-        ? 28 + stride
-        : pose === "cast"
-          ? 22
-          : pose === "slash"
-            ? 25
-            : 27 - stride;
-    patch(x, 21, 7, Math.max(4, y - 18), violet);
-    b(x, 21, 7, 2, brass);
-    b(x + 1, 23, 5, 2, trim);
-    patch(x - 1, y, 9, 3, indigo);
-    b(x - 1, y, 9, 1, brass);
-    b(x + 1, y + 1, 5, 2, mint);
-    patch(x + 2, y + 4, 4, 3, skin);
-    b(x + 2, y + 4, 4, 1, warm);
-  }
-  if (pose !== "slash") {
-    const hand = pose === "cast" ? 23 : 28 - stride;
-    patch(36, hand - 9, 2, 17, "#9d5335");
-    b(36, hand - 9, 1, 16, brass);
-    patch(34, hand - 8, 6, 2, brass);
-    b(34, hand - 8, 5, 1, light);
+  function staff(x: number, tip: number, float = 0) {
+    patch(x - 1, tip + 4, 2, 17, "#9d5335");
+    b(x - 1, tip + 4, 1, 16, brass);
+    patch(x - 3, tip + 5, 6, 2, brass);
+    b(x - 3, tip + 5, 5, 1, light);
     for (let j = -4; j <= 4; j++) {
       const w = Math.round((4 - Math.abs(j)) * 0.75);
-      const y = hand - 13 + j + Math.round(Math.cos(phase));
-      b(35 - w, y, 4 + 2 * w, 1, rim);
-      b(36 - w, y, 2 + 2 * w, 1, mint);
-      b(36 - w, y, 1 + w, 1, light);
+      const y = tip + j + float;
+      b(x - w - 2, y, 4 + 2 * w, 1, rim);
+      b(x - w - 1, y, 2 + 2 * w, 1, mint);
+      b(x - w - 1, y, 1 + w, 1, light);
     }
-    b(35, hand + 3, 3, 2, warm);
   }
+  if (!strike) {
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? 5 : 30;
+      const y = side < 0 ? 28 + stride : 27 - stride;
+      patch(x, 21, 7, Math.max(4, y - 18), violet);
+      b(x, 21, 7, 2, brass);
+      b(x + 1, 23, 5, 2, trim);
+      patch(x - 1, y, 9, 3, indigo);
+      b(x - 1, y, 9, 1, brass);
+      b(x + 1, y + 1, 5, 2, mint);
+      patch(x + 2, y + 4, 4, 3, skin);
+      b(x + 2, y + 4, 4, 1, warm);
+    }
+    const hand = 28 - stride;
+    staff(37, hand - 13, Math.round(Math.cos(cycle)));
+    b(35, hand + 3, 3, 2, warm);
+  } else c.translate(lean, 0);
   // Rounded scalp, temples and ears.
   const widths = [
     5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 11, 11, 10, 9, 8,
@@ -449,8 +476,8 @@ export function defender(
   beard.forEach((w, j) => {
     const t = Math.max(0, j - 4) / 15;
     const sway =
-      t * (Math.sin(phase - t * 3) * (running ? 3 : 2) - (running ? 6 : 1));
-    const center = 21 + Math.round(sway),
+      t * (Math.sin(cycle - t * 3) * (running ? 3 : 2) - (running ? 6 : 1));
+    const center = 21 + Math.round(sway + drag * t * t),
       x = center - w,
       y = 18 + j;
     b(x - 1, y, 2 * w + 2, 1, rim);
@@ -523,7 +550,8 @@ export function defender(
   for (let j = 0; j < 21; j++) {
     const y = j - 13,
       w = 2 + Math.floor(j * 0.53);
-    const x = 21 - Math.round((1 - j / 20) ** 2 * (13 + Math.sin(phase) * 2));
+    const x =
+      21 - Math.round((1 - j / 20) ** 2 * (13 + Math.sin(cycle) * 2 - drag));
     b(x - w - 1, y, 2 * w + 2, 1, rim);
     b(x - w, y, w * 2, 1, indigo);
     b(x - w, y, w, 1, violet);
@@ -550,5 +578,43 @@ export function defender(
     b(23 - w, 5 + j, 2 * w, 1, mint);
   }
   b(22, 4, 1, 2, light);
+  if (strike) {
+    c.translate(-lean, -strike.dip);
+    // Pivot the sleeves from the shoulders to the gauntlets. The long
+    // cuffs turn with the arm and the hands cover the staff shaft.
+    for (const side of [-1, 1]) {
+      const [x, y] = side === 1 ? strike.grip : strike.off;
+      const sx = (side === 1 ? 33 : 9) + lean,
+        sy = 24 + strike.dip;
+      const dx = x - sx,
+        dy = y - sy;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+      for (const line of [true, false]) {
+        for (let i = 0; i <= steps; i++) {
+          const px = sx + Math.round((i * dx) / steps),
+            py = sy + Math.round((i * dy) / steps);
+          if (line) b(px - 4, py - 4, 8, 8, rim);
+          else b(px - 3, py - 3, 6, 6, violet);
+        }
+      }
+      b(sx - 3, sy - 3, 6, 1, brass);
+      b(sx - 3, sy - 2, 5, 1, trim);
+      const cx = x - Math.round((3 * dx) / steps),
+        cy = y - Math.round((3 * dy) / steps);
+      if (Math.abs(dx) > Math.abs(dy)) {
+        patch(cx - 2, cy - 4, 4, 8, indigo);
+        b(cx, cy - 4, 1, 8, brass);
+        b(cx - 1, cy - 2, 2, 4, mint);
+      } else {
+        patch(cx - 4, cy - 2, 8, 4, indigo);
+        b(cx - 4, cy, 8, 1, brass);
+        b(cx - 2, cy - 1, 4, 2, mint);
+      }
+      if (side === 1 && pose === "cast") staff(x, y - crystalHeight);
+      patch(x - 2, y - 2, 4, 4, skin);
+      b(x - 2, y - 2, 4, 1, warm);
+      b(x - 2, y + 1, 4, 1, shadow);
+    }
+  }
   return c.canvas;
 }

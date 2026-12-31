@@ -1,11 +1,16 @@
+import { cast, bolt, discharge, sword } from "./combatArt";
+import { crystals } from "./crystal";
+import { drawImpact } from "./impacts";
+import { attackBeat, flight, type Launch } from "./motion";
 import { Perspective, type Projected } from "./projection";
 import { drawPlane, mapTile } from "./plane";
 import { drawHorizon } from "./horizon";
 import { scenery } from "./scenery";
-import { Game, home, Point, Tower } from "./game";
+import { Game, home, Point, Tower, type Mob } from "./game";
 import { weapons } from "./data";
 import {
   defender,
+  weaponAnchor,
   type Mood,
   paint,
   sprite,
@@ -29,16 +34,27 @@ function wizard(
   walk: boolean,
   mood: Mood,
   pose: "idle" | "cast" | "slash",
+  phase: 0 | 1 | 2,
 ) {
-  const key = [f, walk, mood, pose].join();
+  const key = [f, walk, mood, pose, phase].join();
   let img = poses.get(key);
   if (!img) {
-    img = defender(f, walk, mood, pose);
+    img = defender(f, walk, mood, pose, phase);
+    if (poses.size >= 192) poses.delete(poses.keys().next().value!);
     poses.set(key, img);
   }
   return img;
 }
+const launches = new WeakMap<Point, Launch>();
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+function mobSize(m: Mob) {
+  return m.k === 5 ? 124 : m.elite ? 75 : [44, 48, 62, 54, 52][m.k];
+}
+function contactHeight(p: Point) {
+  return "elite" in p ? mobSize(p as Mob) * 0.43 : 44;
+}
 let attackAt = -10,
+  period = weapons[6].time,
   hurtAt = -10,
   angle = 0,
   blade = false,
@@ -48,27 +64,60 @@ export function bindWizard(g: Game) {
   attackAt = hurtAt = -10;
   lastHp = g.hp;
   reverse = false;
+  period = weapons[6].time;
+  effects.length = hits.length = 0;
+  shake = 0;
+  facing = 1;
+  g.onLaunch = (shot, origin, target) => {
+    const hero = origin === g.hero;
+    const anchor = hero ? weaponAnchor(blade ? "slash" : "cast", 1) : undefined;
+    launches.set(shot, {
+      dx: anchor ? (Math.cos(angle) < 0 ? -1 : 1) * anchor.x : 0,
+      lift: anchor ? 36 - anchor.y : 46 + 3 * origin.l,
+      distance: Math.hypot(target.x - origin.x, target.y - origin.y),
+    });
+    // The first simulation tick advances a new shot, so save its muzzle here.
+    remember(shot);
+  };
   g.onAttack = (aim, melee) => {
     angle = Math.atan2(Math.sin(aim) * camera.tilt, Math.cos(aim));
     attackAt = clock;
+    period = g.hero.cd;
     blade = melee;
     if (melee) reverse = !reverse;
   };
 }
-function animateWizard(c: CanvasRenderingContext2D, g: Game, frame: number) {
+function animateWizard(
+  c: CanvasRenderingContext2D,
+  g: Game,
+  frame: number,
+  detail: boolean,
+) {
   const age = clock - attackAt;
-  const slashing = blade && age < 0.29,
-    casting = !blade && age < 0.24;
   if (g.hp < lastHp) hurtAt = clock;
   lastHp = g.hp;
-  let threats = 0;
+  let threats = 0,
+    closest = Infinity,
+    aim = angle;
   for (const m of g.mobs) {
-    if (
-      (m.x - g.hero.x) ** 2 + (m.y - g.hero.y) ** 2 < 165 ** 2 &&
-      ++threats >= 4
-    )
-      break;
+    const dx = m.x - g.hero.x,
+      dy = m.y - g.hero.y;
+    const d = dx * dx + dy * dy;
+    if (d < 165 ** 2) threats++;
+    if (d < closest) {
+      closest = d;
+      aim = Math.atan2(dy * camera.tilt, dx);
+    }
   }
+  const beat = attackBeat(
+    age,
+    period,
+    g.hero.cd,
+    blade,
+    g.phase === "fight" ? Math.sqrt(closest) : Infinity,
+  );
+  if (beat?.phase !== 0) aim = angle;
+  const slashing = beat?.pose === "slash";
   const mood: Mood =
     clock - hurtAt < 0.28
       ? "hurt"
@@ -81,13 +130,10 @@ function animateWizard(c: CanvasRenderingContext2D, g: Game, frame: number) {
             : age < 0.75 || threats
               ? "focused"
               : "calm";
-  const f = walking ? Math.floor(clock * 15) % 8 : frame;
-  const img = wizard(
-    f,
-    walking,
-    mood,
-    slashing ? "slash" : casting ? "cast" : "idle",
-  );
+  const f = walking
+    ? Math.floor((previous.get(g.hero)?.travel ?? 0) / 12) % 8
+    : frame;
+  const img = wizard(f, walking, mood, beat?.pose ?? "idle", beat?.phase ?? 0);
   const portrait = document.getElementById(
     "portrait",
   ) as HTMLCanvasElement | null;
@@ -108,52 +154,29 @@ function animateWizard(c: CanvasRenderingContext2D, g: Game, frame: number) {
       portrait.setAttribute("aria-label", "Defender " + mood);
     }
   }
-  const direction =
-    slashing || casting ? (Math.cos(angle) < 0 ? -1 : 1) : facing;
+  const direction = beat ? (Math.cos(aim) < 0 ? -1 : 1) : facing;
   c.save();
   c.scale(direction, 1);
-  c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
+  if (detail) c.drawImage(glows[g.power > 0 ? 1 : 4], -42, -42, 84, 84);
   c.drawImage(img, -44, -76, 88, 120);
-  if (casting) {
-    const t = age / 0.24;
-    c.translate(30, -24);
-    c.rotate(t * 2);
-    c.globalAlpha = 1 - t;
-    c.drawImage(glows[4], -34, -34, 68, 68);
-    c.strokeStyle = "#a0fff4";
-    c.lineWidth = 2;
-    for (let j = 0; j < 6; j++) {
-      c.rotate(Math.PI / 3);
-      c.strokeRect(9 + t * 18, -2, 4, 4);
+  if (beat) {
+    const anchor = weaponAnchor(beat.pose, beat.phase);
+    c.translate(anchor.x, anchor.y);
+    if (slashing) {
+      const localAim = Math.atan2(Math.sin(aim), Math.abs(Math.cos(aim)));
+      sword(
+        c,
+        reducedMotion.matches ? 0 : beat.t,
+        localAim,
+        beat.phase === 0 ? !reverse : reverse,
+        detail,
+      );
+    } else {
+      if (detail) c.drawImage(glows[g.power > 0 ? 1 : 4], -34, -34, 68, 68);
+      cast(c, beat.t, g.power > 0, detail);
     }
   }
   c.restore();
-  if (slashing) {
-    const t = age / 0.29,
-      sign = reverse ? -1 : 1;
-    const sweep = angle + sign * (1 - (1 - t) ** 3 - 0.5) * 2.65;
-    c.save();
-    c.rotate(sweep);
-    c.globalAlpha = Math.min(1, (1 - t) * 4);
-    for (let j = 0; j < 10; j++) {
-      c.fillStyle = j < 3 ? "#fffac9" : "#65fcf3";
-      c.globalAlpha = (1 - j / 10) * (1 - t);
-      c.fillRect(49 + j, -3, 19 - j, 6);
-      c.rotate(-sign * 0.1);
-    }
-    c.globalAlpha = Math.min(1, (1 - t) * 4);
-    c.rotate(sign);
-    c.fillStyle = "#dd913c";
-    c.fillRect(10, -3, 24, 6);
-    c.fillRect(25, -11, 5, 22);
-    c.fillStyle = "#83d6ed";
-    c.fillRect(30, -5, 33, 10);
-    c.fillStyle = "#fffbea";
-    c.fillRect(30, -5, 33, 5);
-    c.fillRect(63, -3, 5, 6);
-    c.fillRect(68, -1, 4, 2);
-    c.restore();
-  }
 }
 const glows = weapons.map((w) => {
   const ctx = surface(96, 96),
@@ -165,15 +188,22 @@ const glows = weapons.map((w) => {
   return ctx.canvas;
 });
 // Reuse previous positions across render frames without adding them to saves.
-const previous = new WeakMap<Point, Point & { id?: number }>();
+const previous = new WeakMap<Point, Point & { id?: number; travel: number }>();
 let facing = 1,
   walking = false,
   clock = 0;
 function remember(p: Point & { id?: number }) {
   let old = previous.get(p);
   if (!old) {
-    old = { x: 0, y: 0 };
+    old = { x: p.x, y: p.y, travel: 0 };
     previous.set(p, old);
+  }
+  // Count stride length between simulation ticks. Ignore pulls and pooled
+  // identities so neither teleportation nor reuse makes a gait jump.
+  if (old.id !== p.id) old.travel = 0;
+  else if (p.id !== undefined || "cd" in p) {
+    const step = Math.hypot(old.x - p.x, old.y - p.y);
+    if (step < 25) old.travel += step;
   }
   old.x = p.x;
   old.y = p.y;
@@ -186,7 +216,15 @@ export function snapshot(g: Game) {
   for (const d of g.drops) if (d.pullTime) remember(d);
 }
 const recoil = new WeakMap<Tower, { cd: number; shot: number }>();
-const flashes = new WeakMap<Point, number>();
+type Hit = Point & {
+  time: number;
+  k: number;
+  id: number;
+  lift: number;
+  label: string;
+};
+const hits: Hit[] = [];
+const flashes = new WeakMap<Point, Hit>();
 
 const backdrop = title();
 const shade = surface(36, 12).canvas;
@@ -204,10 +242,12 @@ export const settings = {
 } as { shake: boolean; particles: boolean; numbers: boolean; volume: number };
 type Effect = Point & {
   end: Point;
+  lift: number;
+  endLift: number;
   k: number;
   r: number;
   label: string;
-  t: number;
+  time: number;
 };
 const effects: Effect[] = [];
 let audio: AudioContext | undefined,
@@ -220,35 +260,48 @@ export function unlock() {
   }
 }
 export function effect(a: Point, b: Point, k: number, r = 0, label = "") {
-  if (Number(label) > 0) {
-    flashes.set(a, clock + 0.09);
-    if (!settings.numbers) return;
-  }
-  if (effects.length < (settings.particles ? 120 : 32))
+  const damage = Number(label) > 0;
+  if (damage) {
+    const hit = {
+      x: a.x,
+      y: a.y,
+      id: "id" in a && typeof a.id === "number" ? a.id : 0,
+      time: clock,
+      k,
+      lift: contactHeight(a),
+      label,
+    };
+    flashes.set(a, hit);
+    // Separate the burst budget from area markers and chain links. All
+    // targets still react even if an entire wave gets hit in one tick.
+    if (hits.length < 48) hits.push(hit);
+  } else if (effects.length < (settings.particles ? 120 : 32))
     effects.push({
       x: a.x,
       y: a.y,
       end: { x: b.x, y: b.y },
+      lift: contactHeight(a),
+      endLift: contactHeight(b),
       k,
       r,
       label,
-      t: 0.42,
+      time: clock,
     });
-  if (r >= 65 && settings.shake) shake = 3;
+  if (r >= 65 && settings.shake && !reducedMotion.matches) shake = 3;
   if (
     audio &&
     settings.volume &&
     performance.now() - lastSound > 85 &&
-    (!label || r)
+    (damage || !label || r)
   ) {
     lastSound = performance.now();
     const o = audio.createOscillator(),
       g = audio.createGain(),
       t = audio.currentTime;
-    o.type = "triangle";
+    o.type = damage && (k === 1 || k === 3) ? "sawtooth" : "triangle";
     o.frequency.value = [520, 110, 830, 165, 950, 240, 640][k];
     o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
-    g.gain.value = settings.volume * 0.001;
+    g.gain.value = settings.volume * (damage ? 0.00042 : 0.001);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
     o.connect(g).connect(audio.destination);
     o.start();
@@ -293,7 +346,10 @@ export function render(
     c.restore();
     return;
   }
-  clock += dt;
+  // Keep the primary attack readable on slower phones. Secondary sparks and
+  // simultaneous bursts are the first things to scale back.
+  const accents = settings.particles && !reducedMotion.matches;
+  const detail = !low && accents;
   const frame = Math.floor(clock * 10) % 8,
     pulse = Math.sin(clock * 4);
   const old = previous.get(g.hero);
@@ -404,7 +460,15 @@ export function render(
         c.translate(0, -40);
         c.drawImage(glows[4], -82, -96, 164, 160);
         c.drawImage(fort[frame], -68, -86, 136, 148);
-        c.drawImage(glows[4], -29, -98 + pulse * 3, 58, 58);
+        const bob = reducedMotion.matches ? 0 : pulse * 3;
+        if (detail) c.drawImage(glows[4], -29, -98 + bob, 58, 58);
+        c.drawImage(
+          crystals[reducedMotion.matches ? 0 : Math.floor(clock * 14) % 16],
+          -12,
+          -83 + bob,
+          24,
+          28,
+        );
         for (const x of [-23, 23]) {
           b(x - 3, 9, 6, 12, "#23152b");
           b(x - 3, 3 + pulse * 2, 6, 9, "#ff7232");
@@ -446,9 +510,13 @@ export function render(
           c.stroke();
         }
         if (!low) c.drawImage(glows[drop.k === 0 ? 4 : 0], -14, -14, 28, 28);
-        if (drop.k < 2) {
-          const w =
-            drop.k === 0 ? 5 : 3 + Math.abs(Math.cos(clock * 4 + drop.y)) * 3;
+        if (drop.k === 0) {
+          const index = reducedMotion.matches
+            ? 0
+            : Math.floor(clock * 15 + Math.abs(drop.x)) % 16;
+          c.drawImage(crystals[index], -6, -7, 12, 14);
+        } else if (drop.k === 1) {
+          const w = 3 + Math.abs(Math.cos(clock * 4 + drop.y)) * 3;
           b(-w - 1, -5, 2 * w + 2, 10, "#10182a");
           b(-w, -4, 2 * w, 8, color);
           b(-w * 0.5, -6, w, 12, color);
@@ -474,7 +542,9 @@ export function render(
         }
         if (t.cd > motion.cd && t.cd > 0.1) motion.shot = clock;
         motion.cd = t.cd;
-        const kick = Math.max(0, 1 - (clock - motion.shot) * 6);
+        const kick = reducedMotion.matches
+          ? 0
+          : Math.max(0, 1 - (clock - motion.shot) * 6);
         shadow(size);
         if (obscuresHero(p, size * 0.67, size * 0.85)) c.globalAlpha = 0.4;
         if (!low) c.drawImage(glows[t.k], -40, -70, 80, 80);
@@ -505,7 +575,7 @@ export function render(
       });
   }
   for (const m of g.mobs) {
-    const size = m.k === 5 ? 124 : m.elite ? 75 : [44, 48, 62, 54, 52][m.k];
+    const size = mobSize(m);
     const o = previous.get(m),
       blend = o?.id === m.id ? 1 - alpha : 0;
     const x = m.x + ((o?.x ?? m.x) - m.x) * blend,
@@ -516,15 +586,27 @@ export function render(
     actors.push({
       p,
       draw: () => {
+        const moving = o?.id === m.id && (o.x !== m.x || o.y !== m.y);
         const f =
-          m.ice > 0 || m.stun > 0
-            ? 0
-            : (Math.floor(clock * (m.k === 1 ? 16 : 10)) + m.id) % 8;
+          moving && m.ice <= 0 && m.stun <= 0
+            ? (Math.floor(o.travel / (size * 0.115)) + m.id) % 8
+            : 0;
         if (!low) shadow(size * 0.82);
         if (obscuresHero(p, size * 0.7, size * 0.8)) c.globalAlpha = 0.62;
+        const hit = flashes.get(m);
+        const age = hit && hit.id === m.id ? clock - hit.time : Infinity;
+        // Pivot the body around its planted feet. No gameplay displacement.
+        c.save();
+        if (age < 0.17 && !reducedMotion.matches) {
+          const lean =
+            Math.sin(Math.PI * Math.sqrt(age / 0.17)) *
+            (m.k === 5 ? 0.07 : 0.17);
+          c.rotate(lean * (m.x >= hx ? 1 : -1));
+        }
         c.drawImage(frames[7 + m.k][f], -size / 2, -size * 0.86, size, size);
-        if ((flashes.get(m) ?? 0) > clock)
-          c.drawImage(glows[6], -size / 2, -size * 0.86, size, size);
+        if (hit && age < 0.085 && !reducedMotion.matches)
+          c.drawImage(glows[hit.k], -size / 2, -size * 0.86, size, size);
+        c.restore();
         if (m.elite || m.ice > 0 || m.stun > 0 || m.slow > 0)
           text(
             { x: 0, y: -size * 0.83 },
@@ -539,7 +621,7 @@ export function render(
     draw: () => {
       shadow(74);
       c.translate(0, -36);
-      animateWizard(c, g, frame);
+      animateWizard(c, g, frame, accents);
     },
   });
   actors.sort((a, b) => a.p.y - b.p.y);
@@ -555,7 +637,7 @@ export function render(
     if (p.scale > 0) text(p, "MOVE!", "#fff4c1");
   }
 
-  if (!low && settings.particles) {
+  if (detail) {
     for (let j = 0; j < 185; j++) {
       const x = ((j * 319) % 1601) - 800 + Math.sin(j + clock * 0.75) * 10,
         y = ((j * 113 + 1600 - ((clock * 9) % 1600)) % 1600) - 800;
@@ -575,7 +657,13 @@ export function render(
       target = g.byId.get(a.target);
     const x = a.x + ((o?.x ?? a.x) - a.x) * (1 - alpha),
       y = a.y + ((o?.y ?? a.y) - a.y) * (1 - alpha);
-    const p = camera.project(x, y, 28);
+    const source = launches.get(a);
+    const lift = target ? contactHeight(target) : 22;
+    const shot =
+      source && target
+        ? flight({ x, y }, target, source, lift, a.k === 1)
+        : { x, y, lift };
+    const p = camera.project(shot.x, shot.y, shot.lift);
     if (!visible(p, 70, 32)) continue;
     c.save();
     c.translate(p.x, p.y);
@@ -584,23 +672,17 @@ export function render(
       const aim = camera.project(
         target.x,
         Math.min(camera.rowY(camera.zoom * 6), target.y),
-        28,
+        lift,
       );
       c.rotate(Math.atan2(aim.y - p.y, aim.x - p.x));
     }
     const color = weapons[a.k].color;
-    if (!low) c.drawImage(glows[a.k], -20, -20, 40, 40);
+    if (detail) c.drawImage(glows[a.k], -20, -20, 40, 40);
     b(-26, -1, 21, 3, color + "66");
     b(-16, -2, 15, 4, color);
     if (a.k === 6) {
-      c.drawImage(glows[4], -21, -21, 42, 42);
-      for (let j = 0; j < 6; j++) {
-        const offset = Math.sin(clock * 35 - j * 0.9) * 5;
-        b(-j * 4, offset, 4, 3, "#43efcf");
-        b(-j * 4, -offset, 4, 3, "#bd92ff");
-      }
-      b(-5, -5, 10, 10, "#56eedd");
-      b(-3, -3, 7, 7, "#ffffec");
+      if (detail) c.drawImage(glows[4], -21, -21, 42, 42);
+      bolt(c, clock, accents);
     } else if (a.k === 1) {
       b(-6, -6, 12, 12, "#131529");
       b(-4, -5, 7, 3, color);
@@ -618,25 +700,27 @@ export function render(
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i],
       color = weapons[e.k].color;
-    if ((e.t -= dt) <= 0) {
+    const age = clock - e.time;
+    const remaining = 0.42 - age;
+    if (remaining <= 0) {
       effects.splice(i, 1);
       continue;
     }
-    c.globalAlpha = Math.min(1, e.t * 4);
+    c.globalAlpha = Math.min(1, remaining * 4);
     const p = camera.project(e.x, e.y);
     if (e.label === "Heal" && e.k === 4 && e.r === 115) {
       // Simultaneous support casts share the same patch of ground.
       if (!visible(p, 60, 90)) continue;
       for (let j = -1; j <= 1; j++) {
         const x = p.x + j * 21 * p.scale,
-          y = p.y - (65 - e.t * 100 + Math.abs(j) * 11) * p.scale;
+          y = p.y - (65 - remaining * 100 + Math.abs(j) * 11) * p.scale;
         b(x - 5, y - 2, 11, 4, "#b5f36b");
         b(x - 2, y - 5, 4, 11, "#b5f36b");
       }
       continue;
     }
-    if (e.r === 17 && !e.label && settings.particles && !low) {
-      const age = 0.42 - e.t;
+    if (e.r === 17 && !e.label) {
+      if (!detail) continue;
       for (let j = 0; j < 7; j++) {
         const q = camera.project(
           e.x + Math.cos(j * 4.5) * age * 74,
@@ -649,9 +733,9 @@ export function render(
       continue;
     }
     if (e.r) {
-      const r = e.r * (1 - e.t * 1.8);
-      const life = 1 - e.t / 0.42;
-      if (!low && visible(p, 2 * e.r, e.r)) {
+      const r = e.r * (1 - remaining * 1.8);
+      const life = age / 0.42;
+      if (detail && visible(p, 2 * e.r, e.r)) {
         const radius = e.r * (0.65 + life * 0.55) * p.scale;
         c.drawImage(
           glows[e.k],
@@ -663,7 +747,7 @@ export function render(
       }
       circle(e, e.k === 5 ? e.r * (1 - life) : r, color);
       if (e.r > 50 && life < 0.4) circle(e, r * 0.68, "#fff4ba");
-      if (settings.particles && !low && e.r > 50) {
+      if (detail && e.r > 50) {
         for (let j = 0; j < 13; j++) {
           const angle = j * 2.4 + life * (e.k === 5 ? 3 : 0.1);
           const reach =
@@ -681,39 +765,76 @@ export function render(
           b(q.x - size / 4, q.y - size / 4, size * 0.5, size * 0.5, "#fff5bc");
         }
       }
-      if (settings.particles && !low)
-        for (let j = 0; j < 9; j++) {
-          const q = camera.project(
-            e.x + Math.cos(j * 7) * r,
-            e.y + Math.sin(j * 7) * r,
-            5,
+      if (
+        e.label === "Shatter" ||
+        e.label === "Overload" ||
+        e.label === "Cluster destruction"
+      ) {
+        const q = camera.project(e.x, e.y, e.lift);
+        if (visible(q, 96, 70))
+          drawImpact(
+            c,
+            q.x,
+            q.y,
+            q.scale,
+            e.k,
+            age,
+            Math.round(e.x + e.y),
+            accents,
+            e.label,
           );
-          if (visible(q, 4, 4)) b(q.x, q.y, 4 * q.scale, 4 * q.scale, color);
-        }
-    } else if (!e.label) {
-      // Project both ends of each lightning link, including the height of the coil.
-      c.strokeStyle = color;
-      c.lineWidth = 5;
-      c.beginPath();
-      const near = camera.rowY(camera.zoom * 4);
-      for (let j = 0; j <= 6; j++) {
-        const t = j / 6;
-        const link = camera.project(
-          e.x +
-            (e.end.x - e.x) * t +
-            (j === 0 || j === 6 ? 0 : Math.sin(j * 13 + clock * 58) * 13),
-          Math.min(near, e.y + (e.end.y - e.y) * t),
-          43 - 23 * t,
-        );
-        c.lineTo(link.x, link.y);
       }
-      c.stroke();
-      c.lineWidth = 2;
-      c.strokeStyle = "white";
-      c.stroke();
+    } else if (!e.label) {
+      const near = camera.rowY(camera.zoom * 4);
+      if (e.y > near && e.end.y > near) continue;
+      const a = camera.project(e.x, Math.min(near, e.y), e.lift);
+      const b = camera.project(e.end.x, Math.min(near, e.end.y), e.endLift);
+      c.save();
+      c.translate(a.x, a.y);
+      discharge(
+        c,
+        b.x - a.x,
+        b.y - a.y,
+        age,
+        Math.round(e.x + e.end.y),
+        detail,
+      );
+      c.restore();
     }
     if (e.label && visible(p, 120, 90))
-      text({ x: p.x, y: p.y - (78 - e.t * 80) * p.scale }, e.label, color);
+      text(
+        { x: p.x, y: p.y - (78 - remaining * 80) * p.scale },
+        e.label,
+        color,
+      );
+  }
+  c.globalAlpha = 1;
+  let bursts = 0;
+  for (let i = hits.length - 1; i >= 0; i--) {
+    const hit = hits[i],
+      age = clock - hit.time;
+    if (age >= 0.42) {
+      hits.splice(i, 1);
+      continue;
+    }
+    const p = camera.project(hit.x, hit.y, hit.lift);
+    if (!visible(p, 80, 60)) continue;
+    drawImpact(
+      c,
+      p.x,
+      p.y,
+      p.scale,
+      hit.k,
+      age,
+      hit.id,
+      accents && bursts++ < (low ? 4 : 16),
+    );
+    if (settings.numbers)
+      text(
+        { x: p.x, y: p.y - (20 + age * 74) * p.scale },
+        hit.label,
+        weapons[hit.k].color,
+      );
   }
   c.restore();
   const { size: s, x, y } = camera.map;
@@ -765,4 +886,6 @@ export function render(
   for (const t of g.towers) dot(t, "#ffd173", 3);
   dot(home, "white", 6);
   dot(g.hero, "#43ffc1", 5);
+  // Sample new contact events at age zero before advancing the visual clock.
+  clock += dt;
 }

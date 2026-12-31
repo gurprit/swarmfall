@@ -44,7 +44,7 @@ function menu() {
     (localStorage.run && !debug
       ? '<button id="continue">CONTINUE</button>'
       : "") +
-    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.3 &nbsp; / &nbsp; ' +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.4 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : localStorage.best

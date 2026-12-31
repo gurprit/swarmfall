@@ -176,3 +176,33 @@ test("projected tower placement and inspection stay aligned after rotation", asy
   await expect(page.locator("#scrap")).toContainText("51");
   await page.close();
 });
+
+test("reduced motion keeps attack poses, projectile hits and saved progress", async ({
+  browser,
+}) => {
+  const g = new Game(34);
+  g.start();
+  g.timer = 7;
+  g.spawn(2, { x: g.hero.x + 148, y: g.hero.y });
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+    viewport: { width: 390, height: 844 },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await page.addInitScript((run) => (localStorage.run = run), g.save());
+  await page.goto(url);
+  await page.tap("#continue");
+  await expect(page.locator("#portrait")).toHaveAttribute(
+    "data-mood",
+    "focused",
+  );
+  await page.waitForTimeout(540);
+  await page.tap("#pause");
+  const saved = Game.load(await page.evaluate(() => localStorage.run));
+  expect(saved.mobs[0].hp).toBeLessThan(g.mobs[0].hp);
+  expect(errors).toEqual([]);
+  await page.close();
+});

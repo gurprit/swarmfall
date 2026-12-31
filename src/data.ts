@@ -1,3 +1,4 @@
+export const meleeReach = 70;
 export const weapons = [
   {
     name: "Arrow",

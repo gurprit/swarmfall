@@ -1,4 +1,4 @@
-import { weapons, foes, wave, upgrades } from "./data";
+import { weapons, foes, wave, upgrades, meleeReach } from "./data";
 export type Point = { x: number; y: number };
 export type Tower = Point & { k: number; l: number; cd: number; paid: number };
 export type Mob = Point & {
@@ -74,6 +74,7 @@ export class Game {
   grid = new Grid();
   pool: Mob[] = [];
   byId = new Map<number, Mob>();
+  onLaunch?: (shot: Shot, origin: Tower, target: Mob) => void;
   onAttack?: (angle: number, melee: boolean) => void;
   fx = (a: Point, b: Point, k: number, r = 0, label = "") => {};
   constructor(public seed = Date.now() >>> 0) {}
@@ -240,7 +241,7 @@ export class Game {
       (k === 6
         ? (1 + 0.25 * s[0]) * (this.power > 0 ? 2 : 1)
         : 1 + 0.18 * s[5]);
-    const melee = k === 6 && dist(t, target) <= 70;
+    const melee = k === 6 && dist(t, target) <= meleeReach;
     if (k === 6)
       this.onAttack?.(Math.atan2(target.y - t.y, target.x - t.x), melee);
     const seen: Mob[] = [];
@@ -258,7 +259,9 @@ export class Game {
         this.impact(target, k, d, l);
         target = this.nearest(target, 142, seen);
       } else {
-        this.shots.push({ x: t.x, y: t.y, k, l, d, target: target.id });
+        const shot = { x: t.x, y: t.y, k, l, d, target: target.id };
+        this.shots.push(shot);
+        this.onLaunch?.(shot, t, target);
         target =
           this.nearest(t, w.r, seen) ??
           (k === 3 || k === 6 ? target : undefined);
