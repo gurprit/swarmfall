@@ -99,3 +99,40 @@ describe("shared field", () => {
     expect(() => v.applyFrame(packet, 1)).toThrow();
   });
 });
+
+test("both players see the guest's lightning fan and share its damage", () => {
+  const g = new Raid(53);
+  g.addPlayer();
+  g.timer = 100;
+  g.towers = [];
+  for (const f of g.party) {
+    f.hero.cd = 10;
+    f.forge.ranks.fill(0);
+  }
+  const [host, guest] = g.party;
+  expect(guest.forge.lightning).toBeGreaterThan(host.forge.lightning);
+  const { x, y } = guest.hero;
+  guest.forge.lightning = 0;
+  const a = g.spawn(2, { x: x - 180, y }),
+    b = g.spawn(2, { x: x - 200, y: y + 60 });
+  g.advance();
+  expect([a.max - a.hp, b.max - b.hp]).toEqual([24, 14]);
+  const packet = pack(g);
+  for (const id of [1, 2]) {
+    const view = new RaidView();
+    const links: number[][] = [];
+    view.fx = (a, b, k, _r, label) => {
+      if (k === 2 && !label) links.push([a.x, a.y, b.x, b.y]);
+    };
+    view.applyFrame(packet, id);
+    expect(links).toEqual([
+      [x, y, x - 99, y],
+      [x - 99, y, x - 180, y],
+      [x - 99, y, x - 200, y + 60],
+    ]);
+    expect(view.mobs.map((m) => m.hp)).toEqual([
+      Math.ceil(a.hp),
+      Math.ceil(b.hp),
+    ]);
+  }
+});

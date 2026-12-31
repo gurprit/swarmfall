@@ -19,6 +19,7 @@ export function freshForge() {
     ranks: [1, 0, 0, 0, 1, 0, 0],
     embers: 2,
     bonus: [0, 0, 0, 0],
+    lightning: 0.45,
     cooldowns: [0.65, 1.2, 2, 2.8],
     units: [] as ForgeUnit[],
     orbits: [] as ForgeUnit[],
@@ -27,7 +28,9 @@ export function freshForge() {
 }
 export function clearForge(g: Game) {
   g.forge.units = [];
-  g.forge.cooldowns = freshForge().cooldowns;
+  const fresh = freshForge();
+  g.forge.cooldowns = fresh.cooldowns;
+  g.forge.lightning = fresh.lightning;
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 function unit(
@@ -299,11 +302,44 @@ function advance(g: Game, u: ForgeUnit, dt: number) {
   if (k === 21) g.blast(u, 43, d, 16);
   u.life = 0;
 }
+// Branches share one midair junction. Pick the entire fan before dealing
+// damage, so even a lethal first hit leaves the other branches connected.
+function forkLightning(g: Game, dt: number) {
+  const f = g.forge;
+  // Older saves have the original seven Forge ranks but no lightning timer.
+  f.lightning = Math.max(0, (f.lightning ?? 0.45) - dt);
+  if (f.lightning > 0) return;
+  const h = g.hero,
+    lead = g.nearest(h, 340);
+  if (!lead) return;
+  const targets = [lead];
+  const limit = Math.min(5, 3 + Math.floor(g.level / 5) + g.stats[8]);
+  while (targets.length < limit) {
+    const m = g.nearest(lead, 210, targets);
+    if (!m) break;
+    targets.push(m);
+  }
+  const split =
+    targets.length === 1
+      ? h
+      : {
+          x: h.x + (lead.x - h.x) * 0.55,
+          y: h.y + (lead.y - h.y) * 0.55,
+        };
+  // Use the same electric link and hit events that the raid already sends.
+  if (split !== h) g.fx(h, split, 2);
+  for (const m of targets) g.fx(split, m, 2);
+  const power = (1 + 0.18 * g.stats[0]) * (g.power > 0 ? 2 : 1);
+  for (const m of targets) g.hit(m, (m === lead ? 24 : 14) * power, 2);
+  f.lightning = 2.4 / (1 + 0.06 * g.stats[1]);
+}
+
 export function forgeTick(g: Game, dt: number) {
   const f = g.forge;
   f.time += dt;
   orbit(g, dt);
   if (g.phase !== "fight") return;
+  forkLightning(g, dt);
   for (let i = 0; i < 4; i++) {
     const k = i + 10,
       w = weapons[k],

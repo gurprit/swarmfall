@@ -128,13 +128,13 @@ export const weapons = [
     path: "Big Fern Gun. A plasma seed lashes foes with vines before bursting. Grow more tendrils.",
   },
   {
-    name: "Moon Sabres",
+    name: "Moon Motes",
     cost: 0,
     d: 17,
     time: 0.25,
     r: 88,
     color: "#7df5ff",
-    path: "Orbiting swords carve through foes. Each rank adds a blade.",
+    path: "Stars of charged dust hit foes as they orbit. Add one star per rank.",
   },
   {
     name: "Aegis",

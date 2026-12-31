@@ -101,6 +101,7 @@ export class Raid extends Game {
       melee: false,
     };
     this.equip(f);
+    f.forge.lightning += (id - 1) * 0.23;
     this.party.push(f);
     if (id === 1) this.select(f);
     // Reinforce a running wave without replaying its opening or boss.
@@ -156,6 +157,7 @@ export class Raid extends Game {
       this.equip(f);
       this.select(f);
       clearForge(this);
+      f.forge.lightning += (f.id - 1) * 0.23;
     }
     this.select(this.party[0]);
     super.start();

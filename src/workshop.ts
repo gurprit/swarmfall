@@ -12,8 +12,8 @@ const bonds = [
   "Granny Lodge fighters leave a parting bomb.",
   "Sheep Bomb gains a stunning halo.",
   "Aegis shields double the number of plasma vines.",
-  "Aegis makes every sword hit chill.",
-  "Chill with Moon Sabres. Double BFG vines.",
+  "Aegis makes each mote chill enemies.",
+  "Chill with Moon Motes. Double BFG vines.",
   "Hive bees burst into flaming honey.",
 ];
 const powers = [10, 11, 12, 13, 14, 15, 16];

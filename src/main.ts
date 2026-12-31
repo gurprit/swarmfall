@@ -61,7 +61,7 @@ function menu() {
     (temporary
       ? "<small>Progress lasts until you close this page.</small>"
       : "") +
-    '</section><div class="version">V.0.6 &nbsp; / &nbsp; ' +
+    '</section><div class="version">V.0.7 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : read("best")
@@ -440,7 +440,7 @@ main.onclick = (e) => {
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Multiplayer puts up to eight wizards in one public battle. Dodge red circles to protect the shared ward. The first wizard hosts. Direct connections may reveal your IP address to the other end.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Your sheep and orbiting blades start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. Your wizard fires bolts and swings a sword up close. Fork Lightning automatically splits into nearby enemies. Level up to hit more targets.</p><p>Multiplayer puts up to eight wizards in one public battle. Dodge red circles to protect the shared ward. The first wizard hosts. Direct connections may reveal your IP address to the other end.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Sheep Bomb and orbiting Moon Motes start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
   if (id === "forge")

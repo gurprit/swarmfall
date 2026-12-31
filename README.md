@@ -1,6 +1,6 @@
 # Swarmfall
 
-**Arcane Forge · 0.6** has an offline solo campaign and a public co-op battle for up to eight wizards. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. Neither mode needs an account.
+**Arcane Forge · 0.7** has an offline solo campaign and a public co-op battle for up to eight wizards. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. Neither mode needs an account.
 
 [Play in your browser](https://gurprit.github.io/swarmfall/) · [Download the standalone game](https://raw.githubusercontent.com/gurprit/swarmfall/gh-pages/Swarmfall-Arcane-Forge.zip)
 
@@ -10,7 +10,7 @@ On Android, open the play link in Chrome. For offline use, extract the ZIP befor
 
 Open the play link on each device and tap **Multiplayer**. Everyone joins the same public battlefield automatically. Whoever arrives first starts fighting immediately. Check the online count and the colored player numbers to find teammates. Your wizard has a **YOU** marker and a white dot on the minimap.
 
-- Drag anywhere on the field or use WASD or arrow keys. Each wizard attacks automatically and gets their own orbiting swords and shield. Red circles mark incoming blasts. Move out before the ring closes.
+- Drag anywhere on the field or use WASD or arrow keys. Each wizard attacks automatically and gets their own orbiting Moon Motes and shield. Red circles mark incoming blasts. Move out before the ring closes.
 - Defend a shared keep and a team health bar called the Ward. Anyone can collect XP and heals for the group. Spell drops give a bonus cast to the wizard who picks them up.
 - Towers, spells and team upgrades advance automatically. There are 20 waves with three-second breaks. Defeat or victory starts a new battle after six seconds. The battle menu lets you leave without changing your solo save.
 - The first player hosts. Keep the host tab in the foreground. If the host leaves, remaining players try to find a new host and start a fresh battle. A full field asks newcomers to retry. There are no private rooms, accounts, persistent raid saves or host verification.
@@ -52,9 +52,15 @@ Preparation has no timer. Select a tower, tap the ground at the desired base pos
 
 All drops accelerate toward you within 145 units, plus 40 per Magnet stack. Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
 
+### Fork Lightning and Moon Motes
+
+Every wizard casts **Fork Lightning** from wave one, on a separate cooldown from the melee sword and ranged bolts. Move within 340 units of a group. The bolt shoots from your wizard toward the nearest enemy and splits in midair. It hits that enemy for 24 base damage and up to two others within 210 units of it for 14 each. Levels 5 and 10 each add one target. Chain +1 also adds a target, up to five total. The base cooldown is 2.4 seconds. A charged spell waits until an enemy comes into range. Co-op wizards start with staggered casts.
+
+**Moon Motes** replace the orbiting swords. The bright cores deal contact damage and leave trails of cyan and violet pixels. Your saved ranks and Aegis bonus carry over. Reduced motion keeps the cores and branching bolts visible while cutting back on sparks and flicker.
+
 ### Arcane Forge
 
-Before a wave, open **Forge** at the end of the tower bar. Sheep Bomb and two Moon Sabres are active at the start. You get two embers to spend immediately. Select a power, spend an ember to learn or upgrade it, then choose **Back to field** or the **×** at the top right. With zero embers, the upgrade button becomes a second **Back to field** button. All learned powers work together until the run ends. Each has three ranks. Advancing a wave grants one ember, or 50 extra scrap once everything is maxed. A glowing spell drop queues a free cast, even for a power you have not learned. Collect it before starting the next wave. Queued casts persist across waves, up to three per spell.
+Before a wave, open **Forge** at the end of the tower bar. Sheep Bomb and two Moon Motes are active at the start. You get two embers to spend immediately. Select a power, spend an ember to learn or upgrade it, then choose **Back to field** or the **×** at the top right. With zero embers, the upgrade button becomes a second **Back to field** button. All learned powers work together until the run ends. Each has three ranks. Advancing a wave grants one ember, or 50 extra scrap once everything is maxed. A glowing spell drop queues a free cast, even for a power you have not learned. Collect it before starting the next wave. Queued casts persist across waves, up to three per spell.
 
 | Power | What it does | Link |
 |---|---|---|
@@ -62,8 +68,8 @@ Before a wave, open **Forge** at the end of the tower bar. Sheep Bomb and two Mo
 | Granny Bomb | A sprinter drops ticking handbags | Granny Lodge fighters drop a bomb on departure |
 | Holy Hand Grenade | Arcs into a radiant blast, healing the wizard at higher ranks | Enables Holy Flock with Sheep Bomb |
 | BFG · Big Fern Gun | Charges a green seed that lashes foes and bursts | Aegis doubles its vine targets |
-| Moon Sabres | Two to four swords sweep the outer ring | Aegis adds chill on contact |
-| Aegis | Counter-rotating shields shove enemies back | Enhances sabres and the BFG |
+| Moon Motes | Two to four stars of charged dust sweep the outer ring | Aegis adds chill on contact |
+| Aegis | Counter-rotating shields shove enemies back | Enhances motes and the BFG |
 | Ember Wyrm | One to three orbiting dragons spit fire | Hive bees explode in flaming honey |
 
 Each chapter ends with a boss. Gilded Maw leaps and releases slimes in Ember Vale, the Colossus calls runners in Moonfen, War Maestro rallies armour in Frostveil and the Rift King opens flanking portals in The Rift. See **How to Play → Bestiary** for enemy tactics. Defeat wave 20 and choose the last reward to unlock **Nightmare** on the title screen. That mode multiplies enemy health by 1.65 and standard approach speed by 1.14. Endless starts at wave 21 and keeps your current powers and towers.
@@ -122,9 +128,9 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-42 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Fourteen Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+46 Vitest checks passed, including branching hits, shared lightning in co-op, old saves, orbital chill, projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Fourteen Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
-With seed 1234 and circular patrols, the first wave produced 288 kills for two simulated wizards and 720 for eight, including splits. The eight-wizard run peaked at 138 enemies alive across the arena. These figures measure simulation load, not rendered phone performance.
+With seed 1234 and circular patrols, the first wave produced 288 kills for two simulated wizards and 720 for eight, including splits. The eight-wizard run peaked at 133 enemies alive across the arena. These figures measure simulation load, not rendered phone performance.
 
 The multiplayer browser test uses two Chromium contexts and local signaling. It checks shared kills, joining during a wave, leaving, rejoining, a host change and solo save preservation. A separate offline test checks the retry path and solo play. The Cloud run used a loopback TCP TURN relay. Public PeerJS matchmaking and two physical phones on different networks were not verified in this environment.
 

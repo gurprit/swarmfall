@@ -1,3 +1,4 @@
+import { moonMote } from "./combatArt";
 import { paint, surface } from "./art";
 
 // All coordinates are native pixels. The feet of runners and the masonry
@@ -408,20 +409,16 @@ function relic(a: Brush, k: number) {
     gem(14, 22, 7, green, "#94ff38");
     star(14, 22, 2 + sin(), milk);
   } else if (k === 14) {
-    for (const [r, color] of [
-      [4, ink],
-      [3, green],
-      [2, mint],
-      [1, frost],
-    ] as const)
-      line(14, 34, 39, 9, r, color);
-    line(40, 8, 44, 4, 1, milk);
-    line(14, 34, 6, 42, 2, night);
-    line(9, 25, 23, 39, 3, ink);
-    line(9, 25, 23, 39, 2, amber);
-    gem(16, 32, 4, green, mint);
-    gem(6, 42, 3, bronze, gold);
-    star(26 + f * 2, 20 - f * 2, 3, milk);
+    for (let i = 0; i < 18; i++) {
+      const x = 3 + i * 1.6,
+        y = 38 - i * 0.95 + sin(i * 1.3, 4);
+      b(x, y, 2 + (i % 3), 2 + (i % 3), i % 2 ? "#916aff" : mint);
+    }
+    star(12, 15, 4, "#baffff");
+    star(34, 37, 3, "#97aaff");
+    c.translate(28, 19 + sin(0, 2));
+    c.scale(1.3, 1.3);
+    moonMote(c, t / 3, true);
   } else if (k === 15) {
     for (let i = 0; i < 35; i++) {
       const w =

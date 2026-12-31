@@ -1,10 +1,10 @@
 import { RaidView } from "./raidFrame";
-import { colors } from "./raid";
+import { colors, rate } from "./raid";
 import { read } from "./storage";
 import { forgeSprite, foeSprite } from "./forgeArt";
 import { draw as arcane, elements } from "./arcaneForge";
 import { chapter } from "./data";
-import { cast, bolt, discharge, sword } from "./combatArt";
+import { cast, bolt, discharge, moonMote, sword } from "./combatArt";
 import { crystals } from "./crystal";
 import { drawImpact } from "./impacts";
 import { attackBeat, flight, type Launch } from "./motion";
@@ -725,7 +725,56 @@ export function render(
     const colorId = k >= 17 ? [7, 8, 13, 11, 16][k - 17] : k;
     if (k === 12 || k === 20)
       circle(u, k === 12 ? 46 : 30, weapons[colorId].color);
-    if (detail && k >= 14 && k <= 16) {
+    if (k === 14) {
+      // Sample the trail around THIS wizard's orbit, including remote players.
+      // Every spark has its own drift and fades into violet at the tail.
+      const r = weapons[k].r;
+      const count = detail ? 26 : accents ? 11 : 0;
+      const angle =
+        u.angle - ((1 - alpha) * 2.9) / (g instanceof RaidView ? rate : 30);
+      const cx = x - r * Math.cos(angle),
+        cy = y - r * Math.sin(angle);
+      const time = accents ? clock : 0;
+      actors.push({
+        p,
+        draw: () => {
+          for (let j = count; j > 0; j--) {
+            const t = j / count;
+            const a = angle - t * 1.22;
+            const drift = Math.sin(j * 5 + time * 6) * (2 + 9 * t);
+            const q = camera.project(
+              cx + Math.cos(a) * (r + drift),
+              cy + Math.sin(a) * (r + drift),
+              u.lift + Math.cos(j * 2.3 + time * 7) * (3 + t * 10),
+            );
+            if (!camera.inFront(q)) continue;
+            const w = ((2 + 5 * (1 - t)) * q.scale) / p.scale;
+            const sx = (q.x - p.x) / p.scale,
+              sy = (q.y - p.y) / p.scale;
+            b(
+              sx - w / 2,
+              sy - w / 2,
+              w,
+              w,
+              t > 0.72
+                ? "#ab8cff"
+                : t > 0.42
+                  ? "#5284ff"
+                  : j % 3
+                    ? "#49edff"
+                    : "#edffff",
+            );
+            if (detail && j % 5 === 0)
+              b(sx + drift, sy + drift * 1.7, 3, 3, "#90ffdc");
+          }
+          c.translate(0, -u.lift);
+          if (accents) c.drawImage(glows[k], -30, -30, 60, 60);
+          moonMote(c, time, detail);
+        },
+      });
+      return;
+    }
+    if (detail && (k === 15 || k === 16)) {
       for (let j = 1; j <= 8; j++) {
         const a = u.angle - j * (k === 15 ? -0.05 : 0.05),
           r = k === 16 ? 115 : weapons[k].r;
@@ -757,8 +806,7 @@ export function render(
             size * 2,
             size * 2,
           );
-        if (k === 14) c.rotate(u.angle + Math.PI / 4);
-        else if (k === 13) {
+        if (k === 13) {
           if (accents)
             arcane(c, {
               from: { x: 0, y: 0 },

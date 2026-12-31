@@ -114,8 +114,36 @@ export function bolt(c: Pen, time: number, detail: boolean) {
   if (detail) glint(c, -2, -3, 6, "#ffedbd");
 }
 
-// A jagged core, two short-lived forks, then a few disconnected sparks.
-// This runs from the coil to the first enemy and from spine to spine thereafter.
+// A compact four-point core stays visible even with the optional sparks off.
+export function moonMote(c: Pen, t: number, detail: boolean) {
+  const pulse = round(2 * sin(t * 9));
+  if (detail) {
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.4 + t * (i % 2 ? 3 : -2);
+      const r = 10 + 4 * sin(i + t * 5);
+      const x = r * cos(a),
+        y = r * sin(a);
+      if (i % 4 === 0) glint(c, x, y, 3, "#b0fbff");
+      else pixel(c, x, y, i % 3 ? 3 : 4, i % 2 ? "#48fff1" : "#b496ff");
+    }
+  }
+  for (const [r, color] of [
+    [12, "#352482"],
+    [10, "#426dff"],
+    [8, "#2fe6ff"],
+    [5, "#bafffa"],
+  ] as const) {
+    const reach = r + (r > 8 ? pulse : 0);
+    c.fillStyle = color;
+    c.fillRect(-reach, -2, reach * 2, 4);
+    c.fillRect(-2, -reach, 4, reach * 2);
+    pixel(c, 0, 0, r + 2, color);
+  }
+  glint(c, 0, 0, 6, "#ffffff");
+}
+
+// Each segment joins exact projected endpoints, including the common fork.
+// Snap the interior bends to a two-pixel grid and shed sparks as the arc fades.
 export function discharge(
   c: Pen,
   dx: number,
@@ -124,41 +152,67 @@ export function discharge(
   seed: number,
   detail: boolean,
 ) {
-  if (age >= 0.22) return;
   const length = Math.hypot(dx, dy);
-  if (length < 1) return;
+  if (age >= 0.32 || length < 1) return;
+  const n = Math.min(32, Math.max(4, Math.ceil(length / 11)));
+  const frame = detail ? Math.min(4, Math.floor(age * 22)) : 0;
+  const nx = -dy / length,
+    ny = dx / length;
+  const strength = Math.min(14, length * 0.12);
   c.save();
-  c.rotate(Math.atan2(dy, dx));
-  c.globalAlpha *= Math.min(1, (0.22 - age) * 8);
-  const frame = Math.floor(age * 24);
+  c.globalAlpha *= Math.min(1, (0.32 - age) * 6);
   c.beginPath();
   c.moveTo(0, 0);
-  for (let j = 1; j <= 12; j++) {
-    const x = (j * length) / 12;
-    const y =
-      !detail || j === 12
-        ? 0
-        : round(sin(j * 29 + seed + frame * 24) * Math.min(10, length * 0.11));
-    if (age > 0.13 && j % 3 === 0) c.moveTo(x, y);
-    else c.lineTo(x, y);
-    if (detail && age < 0.105 && (j === 3 || j === 8)) {
-      const side = j === 3 ? 1 : -1;
-      c.lineTo(x + 8, y + side * 12);
-      c.lineTo(x + 13, y + side * 10);
-      c.lineTo(x + 17, y + side * 18);
-      c.moveTo(x, y);
+  for (let i = 1; i < n; i++) {
+    const d = i / n,
+      noise = seed + i * 27;
+    const bend =
+      strength * (0.7 * sin(noise) + 0.38 * cos(noise * 0.5 + frame * 2));
+    const x = round((dx * d + nx * bend) * 0.5) * 2;
+    const y = round((dy * d + ny * bend) * 0.5) * 2;
+    c.lineTo(x, y);
+    if (detail && i % 6 === 2) {
+      const side = i % 12 === 2 ? 1 : -1;
+      const u = x + side * nx * strength,
+        v = y + side * ny * strength;
+      if (age < 0.16) {
+        c.lineTo(round(u - ny * 5), round(v + nx * 5));
+        c.lineTo(round(u - ny * 11), round(v + nx * 11));
+        c.lineTo(
+          round(u + side * nx * 10 - ny * 14),
+          round(v + side * ny * 10 + nx * 14),
+        );
+        c.moveTo(x, y);
+      } else
+        glint(
+          c,
+          u + nx * side * age * 50,
+          v + ny * side * age * 50,
+          3,
+          "#82edff",
+        );
     }
   }
+  c.lineTo(dx, dy);
+  c.lineJoin = "round";
+  c.lineCap = "round";
   if (detail) {
-    c.strokeStyle = "#7953e5";
-    c.lineWidth = 6;
-    c.stroke();
-    c.strokeStyle = "#7bdeff";
-    c.lineWidth = 3;
+    c.strokeStyle = "#673fff59";
+    c.lineWidth = 13;
     c.stroke();
   }
-  c.strokeStyle = "#f9ffff";
-  c.lineWidth = 1.5;
+  c.strokeStyle = "#5530d2";
+  c.lineWidth = age < 0.12 ? 7 : 5;
   c.stroke();
+  c.strokeStyle = "#40caff";
+  c.lineWidth = age < 0.12 ? 4.5 : 3;
+  c.stroke();
+  c.strokeStyle = "#f7ffff";
+  c.lineWidth = age < 0.12 ? 2.5 : 1.5;
+  c.stroke();
+  if (detail) {
+    glint(c, 0, 0, round(9 - age * 20), "#a3ffff");
+    glint(c, dx, dy, round(11 - age * 26), "#e2feff");
+  }
   c.restore();
 }

@@ -454,3 +454,74 @@ test("jester splits once, mimic drops scrap, and champions arrive on schedule", 
 test("full forge campaign with the three new towers reaches victory", () => {
   expect(campaign(63, [7, 8, 9, 4, 1, 2], true).phase).toBe("won");
 }, 60000);
+
+test("Fork Lightning waits for range, branches once per enemy and cools down", () => {
+  const g = new Game(54);
+  g.start();
+  g.timer = g.hero.cd = 100;
+  g.forge.ranks.fill(0);
+  g.forge.lightning = 0;
+  const { x, y } = g.hero;
+  const spawn = (dx: number, dy: number) =>
+    g.spawn(2, { x: x + dx, y: y + dy });
+  const far = spawn(490, 50);
+  g.tick(dt);
+  expect(g.forge.lightning).toBe(0);
+  const targets = [
+    spawn(155, 0),
+    spawn(200, 40),
+    spawn(200, -55),
+    spawn(300, 25),
+    far,
+  ];
+  const links: number[][] = [];
+  g.fx = (a, b, k, _r, label) => {
+    if (k === 2 && !label) links.push([a.x, a.y, b.x, b.y]);
+  };
+  g.tick(dt);
+  const junction = x + 155 * 0.55;
+  expect(links).toEqual([
+    [x, y, junction, y],
+    [junction, y, x + 155, y],
+    [junction, y, x + 200, y + 40],
+    [junction, y, x + 200, y - 55],
+  ]);
+  g.tick(dt);
+  expect(links).toHaveLength(4);
+  expect(targets.map((m) => m.max - m.hp)).toEqual([24, 14, 14, 0, 0]);
+});
+
+test("pre-lightning combat saves gain a working spell with a five-target cap", () => {
+  const run = new Game(42);
+  run.start();
+  run.timer = run.hero.cd = 100;
+  run.forge.ranks.fill(0);
+  run.level = 15;
+  const state = JSON.parse(run.save());
+  delete state.forge.lightning;
+  const g = Game.load(JSON.stringify(state));
+  for (let i = 0; i < 6; i++)
+    g.spawn(2, { x: g.hero.x + 170, y: g.hero.y + 20 * i });
+  for (let i = 0; i < 15; i++) g.tick(dt);
+  expect(g.mobs.filter((m) => m.hp < m.max)).toHaveLength(5);
+  expect(g.forge.lightning).toBeGreaterThan(2);
+  expect(Game.load(g.save()).forge.lightning).toEqual(g.forge.lightning);
+});
+
+test("saved orbital ranks give four Moon Motes and Aegis chills on contact", () => {
+  const run = new Game(57);
+  run.temper(14);
+  run.temper(14);
+  run.forge.embers++;
+  run.temper(15);
+  const g = Game.load(run.save());
+  g.tick(dt);
+  const motes = g.forge.orbits.filter((u) => u.k === 14);
+  expect(motes).toHaveLength(4);
+  g.start();
+  g.timer = g.hero.cd = 100;
+  const m = g.spawn(2, { x: motes[1].x, y: motes[1].y });
+  g.tick(dt);
+  expect(m.hp).toBeLessThan(m.max);
+  expect(m.slow).toBeGreaterThan(0);
+});
