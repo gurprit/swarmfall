@@ -1,3 +1,4 @@
+import { Perspective } from "../src/projection";
 import { Game } from "../src/game";
 import { test, expect } from "@playwright/test";
 const url = "http://127.0.0.1:4201";
@@ -140,5 +141,38 @@ test("wave 10 reward rotation paints both far edges and keeps the hero centered"
   await page.tap("#start");
   await expect(page.locator("#wave")).toContainText("left");
   await checkField(384, 680);
+  await page.close();
+});
+
+test("projected tower placement and inspection stay aligned after rotation", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await page.goto(url);
+  await page.tap("#play");
+  await page.tap("#tower0");
+  await page.touchscreen.tap(45, 125);
+  await expect(page.locator(".info")).toContainText("Tap terrain");
+  await page.touchscreen.tap(103, 378);
+  await page.tap("#build");
+  const run = await page.evaluate(() => JSON.parse(localStorage.run));
+  const view = new Perspective();
+  view.follow(390, 844, run.hero.x, run.hero.y);
+  const tower = run.towers[0];
+  const base = view.project(tower.x, tower.y);
+  expect(base.x).toBeCloseTo(103);
+  expect(base.y).toBeCloseTo(378);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator("#world canvas")).toHaveAttribute("width", "844");
+  view.follow(844, 390, run.hero.x, run.hero.y);
+  const top = view.project(tower.x, tower.y, 40);
+  await page.touchscreen.tap(top.x, top.y);
+  await expect(page.locator("#up")).toBeVisible();
+  await page.tap("#up");
+  await expect(page.locator("#scrap")).toContainText("51");
   await page.close();
 });

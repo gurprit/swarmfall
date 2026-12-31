@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import { Game, home } from "../src/game";
+import { Perspective } from "../src/projection";
 import { campaign } from "./run";
 const p = { x: 100, y: 0 },
   dt = 1 / 30;
@@ -96,7 +97,7 @@ test.each(["hp", "keep"] as const)("%s loss ends play", (key) => {
   g.start();
   g.hero.cd = 1;
   g[key] = 0.01;
-  g.spawn(0, key === "hp" ? { x: 0, y: 80 } : home);
+  g.spawn(0, key === "hp" ? g.hero : home);
   g.tick(dt);
   expect(g.phase).toBe("dead");
 });
@@ -153,20 +154,19 @@ test("alternative explosive opening clears the campaign", () => {
 }, 60000);
 test("nearby loot accelerates and continues after save, distant loot waits", () => {
   const g = new Game(4);
-  g.drops = [
-    { x: 130, y: 80, k: 1 },
-    { x: 200, y: 80, k: 0 },
-  ];
+  const near = { x: g.hero.x + 130, y: g.hero.y, k: 1 };
+  const far = { x: g.hero.x + 200, y: g.hero.y, k: 0 };
+  g.drops = [{ ...near }, { ...far }];
   g.tick(dt);
   const x = g.drops[0].x;
-  expect(x).toBeLessThan(130);
+  expect(x).toBeLessThan(near.x);
   expect(g.cash).toBe(135);
   g.tick(dt);
-  expect(x - g.drops[0].x).toBeGreaterThan(130 - x);
+  expect(x - g.drops[0].x).toBeGreaterThan(near.x - x);
   const copy = Game.load(g.save());
   for (let i = 0; i < 30; i++) copy.tick(dt, -1);
   expect(copy.cash).toBe(139);
-  expect(copy.drops).toEqual([{ x: 200, y: 80, k: 0 }]);
+  expect(copy.drops).toEqual([far]);
 });
 test("opening pressure starts immediately", () => {
   const g = new Game(7);
@@ -180,14 +180,59 @@ test("sword hits immediately at close range and magic travels at distance", () =
   const g = new Game(9);
   const attacks: boolean[] = [];
   g.onAttack = (_, melee) => attacks.push(melee);
-  const enemy = g.spawn(2, { x: 49, y: 80 });
+  const enemy = g.spawn(2, { x: g.hero.x + 49, y: g.hero.y });
   g.index();
   g.fire(g.hero, dt);
   expect(enemy.hp).toBeLessThan(enemy.max);
   expect(g.shots.length).toBe(0);
-  enemy.x = 120;
+  enemy.x = g.hero.x + 120;
   g.index();
   g.fire(g.hero, 1);
   expect(g.shots.length).toBe(1);
   expect(attacks).toEqual([true, false]);
+});
+
+test("perspective keeps ground taps aligned through camera movement and rotation", () => {
+  const camera = new Perspective();
+  for (const [w, h, x, y] of [
+    [390, 844, 120, 64],
+    [844, 390, 657, -430],
+    [1100, 680, -350, 470],
+  ]) {
+    camera.follow(w, h, x, y, 1.75);
+    expect(camera.unproject(w / 2, camera.horizon)).toBeUndefined();
+    for (const [sx, sy] of [
+      [7, h - 1],
+      [w / 2, h * 0.59],
+      [w - 14, h * 0.4],
+    ]) {
+      const ground = camera.unproject(sx, sy)!;
+      const p = camera.project(ground.x, ground.y);
+      expect(p.x).toBeCloseTo(sx);
+      expect(p.y).toBeCloseTo(sy);
+      expect(camera.project(ground.x, ground.y, 30).y).toBeCloseTo(
+        sy - p.scale * 30,
+      );
+    }
+    const near = camera.project(x + 20, y + 100);
+    const far = camera.project(x + 20, y - 100);
+    expect(near.scale).toBeGreaterThan(far.scale);
+    expect(near.x).toBeGreaterThan(far.x);
+    expect(near.y).toBeGreaterThan(far.y);
+  }
+});
+test("overlapping towers are picked in visible depth order", () => {
+  const camera = new Perspective();
+  camera.follow(880, 420, 0, 100);
+  const g = new Game();
+  g.build(0, { x: 0, y: -160 });
+  g.build(0, { x: 0, y: -100 });
+  const point = camera.project(0, -160);
+  expect(camera.towerAt(g.towers, point.x, point.y)).toBe(g.towers[1]);
+  expect(camera.towerAt([...g.towers].reverse(), point.x, point.y)).toBe(
+    g.towers[1],
+  );
+  expect(camera.towerAt(g.towers, point.x, point.y - 50 * point.scale)).toBe(
+    g.towers[0],
+  );
 });

@@ -15,16 +15,16 @@ Open the local URL printed by Vite. For a phone on a trusted LAN, run `npm run d
 
 | Command | Purpose |
 |---|---|
-| npm test | Vitest simulation checks including full campaigns |
+| npm test | Vitest camera and simulation checks including full campaigns |
 | npm run build | Strict type checking and Vite production bundle |
 | npm run e2e | Playwright against the built HTML on loopback port 4201. Build first. Install Chromium via npx playwright install chromium if /usr/bin/chromium is absent |
 | npm run bench | Seeded simulation benchmark |
 
 ## Field guide
 
-Choose **How to Play → Play tutorial** for a guided run. Play starts a new save immediately. Continue resumes the last autosave. Escape or the pause button opens the run menu. Move with WASD, arrow keys or the virtual stick. The defender aims automatically. The minimap marks the keep in white, threats in red and the defender in mint.
+Choose **How to Play → Play tutorial** for a guided run. Play starts a new save immediately. Continue resumes the last autosave. Escape or the pause button opens the run menu. Move with WASD, arrow keys or the virtual stick. The defender aims automatically. The minimap marks the keep in white, threats in red and the defender in mint. The shaded wedge shows the ground in view. Watch for enemies outside it, particularly to the south.
 
-Preparation has no timer. Select a tower, tap a location and confirm Build. Tap an existing installation to improve or sell it. All towers are passable so enemies always have a route. Use range overlap to cover the keep. Start Wave discards remaining ground loot.
+Preparation has no timer. Select a tower, tap the ground at the desired base position and confirm Build. Tap the body or base of an existing tower to improve or sell it. All towers are passable so enemies always have a route. Use range overlap to cover the keep. Start Wave discards remaining ground loot.
 
 All drops accelerate toward you within 145 units, plus 40 per Magnet stack. Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
 
@@ -36,7 +36,7 @@ Append `?debug` to the page URL and expand the FPS readout. Reset selects a wave
 
 - `src/game.ts` runs at 30 fixed ticks per second. Inputs are movement vectors and discrete commands. An unsigned 32-bit linear congruential generator controls spawns, drops, combat rolls and card draws. JSON snapshots include RNG state, projectile target IDs, cooldowns and cards. The grid, ID lookup and enemy pool are transient. Restore rebuilds the lookup and grid. Replays require identical input ticks.
 - `src/data.ts` holds weapon and enemy templates, card names and wave curves. Game.fire selects targets through a 100-unit spatial grid. Game.impact resolves damage, chill, freeze, stun and gravity marks. Splash uses nearby cells and avoids recursive reactions. Additional effects can hook into impact and blast. Enemies pass through each other. Cells are refreshed each tick.
-- `src/main.ts` handles Phaser lifecycle, DOM menus, touch input, autosave every five seconds and on transitions, and local preferences. `src/render.ts` paints the camera, HUD map and bounded effects on Phaser's canvas. Below 42 estimated FPS it skips decorative particles and enemy bobbing. `src/art.ts` generates original pixel artwork. Web Audio synthesizes short effects. No music is bundled.
+- `src/main.ts` handles Phaser lifecycle, DOM menus, touch input, autosave every five seconds and on transitions, and local preferences. `src/render.ts` paints the camera, HUD map and bounded effects on Phaser's canvas. Below 42 estimated FPS it lowers ground resolution and skips decorative particles and some glows. `src/art.ts` generates original pixel artwork. Web Audio synthesizes short effects. No music is bundled.
 - Phaser uses the MIT license. Fontsource packages provide Press Start 2P and Chakra Petch under the SIL Open Font License. Vite embeds notices in the output HTML.
 
 ## Balance reference
@@ -70,7 +70,7 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-20 Vitest checks passed. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Four Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen.
+22 Vitest checks passed, including projection, touch mapping and overlapping tower selection. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Five Chromium Playwright checks passed covering mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
 ### Performance
 
@@ -99,3 +99,12 @@ The renderer interpolates previous and current simulation positions at display r
 ## Wizard update
 
 The defender automatically swaps the first spell bolt for an immediate sword strike when the nearest target is within 70 world units. Bonus bolts, damage scaling and cooldowns still apply. The animated portrait responds to targeting, four or more nearby enemies, sword strikes, incoming damage, critical health (30 HP or less) and double damage. The hat, cloak, sword and portrait are original pixel artwork.
+
+## Mode 7 view 0.3
+
+The camera follows the defender with north fixed at the top. The wizard starts to the right of the keep in new games so both silhouettes are clear. Existing saves keep the original coordinates. Distances, weapons, movement controls and the save format are unchanged.
+
+- `src/projection.ts` maps positions and optional height above the ground to screen coordinates. Its inverse maps terrain taps back to world coordinates. Range rings and blast warnings sample their outlines on the same plane. Tower selection checks the projected sprite and resolves overlaps from front to back.
+- `src/ground.ts` bakes the plaza, roads, grass and inlaid compass into a 1,536 × 1,536 texture. `src/plane.ts` samples it one horizontal scanline at a time with nearest-neighbour scaling and reuses the result while the camera is still.
+- `src/horizon.ts` scrolls the sky, clouds, mountains, distant spires, forest and lake at different speeds. `src/scenery.ts` places trees, banners, fire bowls, stones and grass around the arena.
+- `src/render.ts` sorts upright 2D sprites by their ground positions. Large objects fade when they would obscure the wizard. All artwork is generated locally. The camera uses the current canvas dimensions in both orientations.

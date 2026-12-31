@@ -546,3 +546,25 @@ meter::-moz-meter-bar {
     height: 34px;
   }
 }
+
+/* Keep the center of the battlefield clear on short landscape screens. */
+@media (max-height: 440px) and (min-width: 636px) {
+  #start,
+  .info {
+    left: auto;
+    right: 4px;
+    transform: none;
+    max-width: calc(50vw - 48px);
+  }
+}
+@media (max-height: 440px) and (min-width: 680px) {
+  #start {
+    bottom: 14px;
+    right: 458px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .info button {
+    padding-inline: 10px;
+  }
+}

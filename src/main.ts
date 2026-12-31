@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import "./style.css";
-import { Game, Point, Tower, dist } from "./game";
+import { Game, Point, Tower, dist, startPoint } from "./game";
 import { weapons, upgrades } from "./data";
 import {
   art,
@@ -44,7 +44,7 @@ function menu() {
     (localStorage.run && !debug
       ? '<button id="continue">CONTINUE</button>'
       : "") +
-    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.2 &nbsp; / &nbsp; ' +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.3 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : localStorage.best
@@ -273,7 +273,7 @@ function hud() {
   put("xp", bar("Lv " + g.level + " ·", g.xp, g.need));
   put("scrap", "Scrap<br>" + g.cash);
   const boss = g.mobs.find((m) => m.k === 5);
-  if (tutorial === 1 && dist(g.hero, { x: 0, y: 80 }) > 25) tutorial = 2;
+  if (tutorial === 1 && dist(g.hero, startPoint) > 25) tutorial = 2;
   if (tutorial === 4 && g.shots.length) tutorial = 5;
   if (tutorial === 5 && (g.xp || g.level > 1)) tutorial = 0;
   put(
@@ -350,16 +350,15 @@ window.onpointerdown = (e) => {
     return;
   const canvas = e.target,
     bounds = canvas.getBoundingClientRect();
-  const p = {
-    x:
-      (((e.clientX - bounds.left) * canvas.width) / bounds.width - camera.x) /
-      camera.z,
-    y:
-      (((e.clientY - bounds.top) * canvas.height) / bounds.height - camera.y) /
-      camera.z,
-  };
-  if (kind >= 0) ghost = p;
-  else focus = game.towers.find((t) => dist(p, t) < 33);
+  const sx = ((e.clientX - bounds.left) * canvas.width) / bounds.width,
+    sy = ((e.clientY - bounds.top) * canvas.height) / bounds.height;
+  const { x, y, size } = camera.map;
+  if (sx >= x && sx <= x + size && sy >= y && sy <= y + size) return;
+  if (kind >= 0) {
+    const p = camera.unproject(sx, sy);
+    // Discard sky and distant scenery, where no build site can exist.
+    ghost = p && Math.max(Math.abs(p.x), Math.abs(p.y)) <= 750 ? p : undefined;
+  } else focus = camera.towerAt(game.towers, sx, sy);
   info();
 };
 window.onkeydown = (e) => {

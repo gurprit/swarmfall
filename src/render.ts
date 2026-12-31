@@ -1,3 +1,7 @@
+import { Perspective, type Projected } from "./projection";
+import { drawPlane, mapTile } from "./plane";
+import { drawHorizon } from "./horizon";
+import { scenery } from "./scenery";
 import { Game, home, Point, Tower } from "./game";
 import { weapons } from "./data";
 import {
@@ -5,7 +9,6 @@ import {
   type Mood,
   paint,
   sprite,
-  terrain,
   title,
   citadel,
   surface,
@@ -46,7 +49,7 @@ export function bindWizard(g: Game) {
   lastHp = g.hp;
   reverse = false;
   g.onAttack = (aim, melee) => {
-    angle = aim;
+    angle = Math.atan2(Math.sin(aim) * camera.tilt, Math.cos(aim));
     attackAt = clock;
     blade = melee;
     if (melee) reverse = !reverse;
@@ -185,8 +188,13 @@ export function snapshot(g: Game) {
 const recoil = new WeakMap<Tower, { cd: number; shot: number }>();
 const flashes = new WeakMap<Point, number>();
 
-const backdrop = title(),
-  floor = terrain();
+const backdrop = title();
+const shade = surface(36, 12).canvas;
+const brush = paint(shade.getContext("2d")!);
+for (let j = 0; j < 12; j++) {
+  const half = Math.floor(18 * Math.sqrt(1 - ((j - 5.5) / 6) ** 2));
+  brush(18 - half, j, half * 2, 1, "#070e2280");
+}
 export const settings = {
   shake: true,
   particles: true,
@@ -247,7 +255,7 @@ export function effect(a: Point, b: Point, k: number, r = 0, label = "") {
     o.stop(t + 0.15);
   }
 }
-export const camera = { x: 0, y: 0, z: 1 };
+export const camera = new Perspective();
 export function render(
   c: CanvasRenderingContext2D,
   g: Game | null,
@@ -293,22 +301,34 @@ export function render(
   if (old && old.x !== g.hero.x) facing = g.hero.x > old.x ? 1 : -1;
   const hx = g.hero.x + ((old?.x ?? g.hero.x) - g.hero.x) * (1 - alpha);
   const hy = g.hero.y + ((old?.y ?? g.hero.y) - g.hero.y) * (1 - alpha);
-  const z = (camera.z = Math.min(
-    1.55,
-    Math.max(0.74, Math.min(W / 600, H / 490)),
-  ));
-  camera.x = W / 2 - hx * z;
-  camera.y = H / 2 - hy * z;
-  c.translate(
-    Math.round(camera.x + Math.sin(performance.now()) * shake),
-    Math.round(camera.y),
+  camera.follow(W, H, hx, hy, Math.sin(clock * 90) * shake);
+  shake = shake > 0.1 ? shake * Math.exp(-12 * dt) : 0;
+  drawPlane(c, camera, low);
+  drawHorizon(
+    c,
+    W,
+    camera.horizon,
+    hx,
+    hy,
+    clock,
+    camera.project(0, -1550).y - camera.horizon,
   );
-  c.scale(z, z);
-  shake *= 0.8;
-  c.drawImage(floor, -850, -850, 1700, 1700);
+
+  // Ground markings follow the same projection as the flagstones. Clip paths
+  // below the viewport before projecting, so wide rings cannot wrap into the sky.
+  const bottom = camera.rowY(camera.rowScale(H + 5));
   function circle(p: Point, r: number, color: string) {
+    if (p.y - r > bottom) return;
     c.beginPath();
-    c.arc(p.x, p.y, r, 0, Math.PI * 2);
+    const steps = r > 60 ? 80 : 24;
+    for (let j = 0; j <= steps; j++) {
+      const a = (j * 2 * Math.PI) / steps;
+      const q = camera.project(
+        p.x + Math.cos(a) * r,
+        Math.min(bottom, p.y + Math.sin(a) * r),
+      );
+      c.lineTo(q.x, q.y);
+    }
     c.strokeStyle = color;
     c.lineWidth = 2;
     c.stroke();
@@ -321,137 +341,253 @@ export function render(
     c.fillStyle = color;
     c.fillText(s, p.x, p.y);
   }
-  if (!low && settings.particles) {
-    for (let j = 0; j < 185; j++) {
-      const x = ((j * 319) % 1601) - 800 + Math.sin(j + clock * 0.75) * 10,
-        y = ((j * 113 + 1600 - ((clock * 9) % 1600)) % 1600) - 800;
-      b(x, y, 2, 2, Math.sin(clock * 2 + j) > 0.5 ? "#ffdf83aa" : "#93ffc044");
-    }
-  }
-  c.drawImage(glows[4], -82, -96, 164, 160);
-  c.drawImage(fort[frame], -68, -86, 136, 148);
-  c.drawImage(glows[4], -29, -98 + pulse * 3, 58, 58);
-  for (const x of [-23, 23]) {
-    b(x - 3, 9, 6, 12, "#23152b");
-    b(x - 3, 3 + pulse * 2, 6, 9, "#ff7232");
-    b(x - 1, 6, 3, 6, "#fff6ae");
-    c.drawImage(glows[1], x - 22, -14, 44, 44);
-  }
-  b(-28, 32, 56, 5, "#111323");
-  b(-28, 32, (56 * Math.max(0, g.keep)) / 500, 4, "#80ebcf");
-  for (const p of g.drops) {
-    const color = [
-      "#75f9cf",
-      "#ffcb59",
-      "#fd6876",
-      "#ff753a",
-      "#61dbff",
-      "#ed77ff",
-    ][p.k];
-    const o = previous.get(p),
-      x = p.x + ((o?.x ?? p.x) - p.x) * (1 - alpha),
-      y =
-        p.y +
-        ((o?.y ?? p.y) - p.y) * (1 - alpha) +
-        Math.sin(clock * 5 + p.x) * (p.pullTime ? 0 : 2);
-    if (p.pullTime && o && !low) {
-      c.strokeStyle = color + "99";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + (o.x - p.x) * 1.4, y + (o.y - p.y) * 1.4);
-      c.stroke();
-    }
-    if (!low) c.drawImage(glows[p.k === 0 ? 4 : 0], x - 14, y - 14, 28, 28);
-    if (p.k < 2) {
-      const w = p.k === 0 ? 5 : 3 + Math.abs(Math.cos(clock * 4 + p.y)) * 3;
-      b(x - w - 1, y - 5, 2 * w + 2, 10, "#10182a");
-      b(x - w, y - 4, 2 * w, 8, color);
-      b(x - w * 0.5, y - 6, w, 12, color);
-      b(x - w * 0.5, y - 4, 2, 5, "#fff9bf");
-    } else {
-      b(x - 9, y - 10, 18, 18, "#101429");
-      text({ x, y: y + 4 }, ["", "", "+", "!", "»", "✦"][p.k], color);
-    }
-  }
+
   if (ghost || focus) {
     const p = ghost ?? focus!;
-    circle(p, weapons[focus?.k ?? kind].r, "#ffda73ac");
+    circle(p, weapons[focus?.k ?? kind].r, "#ffda73d4");
     circle(p, 29, focus || g.valid(p) ? "#76ffb4" : "#ff5353");
   }
-  for (const t of g.towers) {
-    let motion = recoil.get(t);
-    if (!motion) {
-      motion = { cd: t.cd, shot: -1 };
-      recoil.set(t, motion);
-    }
-    if (t.cd > motion.cd && t.cd > 0.1) motion.shot = clock;
-    motion.cd = t.cd;
-    const kick = Math.max(0, 1 - (clock - motion.shot) * 6);
-    const size = 68 + t.l * 5;
-    if (!low) c.drawImage(glows[t.k], t.x - 40, t.y - 48, 80, 80);
-    c.drawImage(
-      turrets[t.l - 1][t.k][frame],
-      t.x - size / 2,
-      t.y - size / 2 - 6 + kick * 7,
-      size,
-      size - kick * 7,
+  if (g.warning) {
+    circle(g.warning, 95, "#ff524f");
+    circle(g.warning, (95 * g.warning.time) / 1.6, "#ffb758");
+  }
+
+  // Billboards stay vertical. Sort by the depth of their feet, never by the
+  // tops of hats, roofs or wings. Cull before adding any drawing work.
+  const actors: { p: Projected; draw: () => void }[] = [];
+  const hero = camera.project(hx, hy);
+  function visible(p: Projected, width: number, height: number) {
+    return (
+      camera.inFront(p) &&
+      p.x > (-width * p.scale) / 2 &&
+      p.x < W + (width * p.scale) / 2 &&
+      p.y - height * p.scale < H
     );
-    if (kick > 0) {
-      c.globalAlpha = kick;
-      c.drawImage(glows[t.k], t.x - 38, t.y - 60, 76, 76);
-      c.globalAlpha = 1;
-    }
-    for (let i = 0; i < t.l; i++) b(t.x - 7 + i * 6, t.y + 17, 4, 4, "#fff7bc");
+  }
+  function shadow(width: number) {
+    c.drawImage(shade, -width * 0.5, -width * 0.14, width, width * 0.3);
+  }
+  function obscuresHero(p: Projected, w: number, h: number) {
+    return (
+      p.y > hero.y &&
+      p.y - h * p.scale < hero.y - 22 * hero.scale &&
+      Math.abs(p.x - hero.x) < 26 * hero.scale + w * p.scale * 0.5
+    );
+  }
+  for (const prop of scenery) {
+    const { image, height } = prop;
+    const width = (height * image.width) / image.height;
+    const p = camera.project(prop.x, prop.y);
+    if (!visible(p, width, height)) continue;
+    actors.push({
+      p,
+      draw: () => {
+        c.globalAlpha = Math.min(
+          1,
+          (p.scale / camera.zoom) * 2.4,
+          (camera.zoom * 5 - p.scale) / camera.zoom,
+        );
+        if (obscuresHero(p, width, height)) c.globalAlpha *= 0.27;
+        if (height > 28) shadow(width * 0.84);
+        c.drawImage(image, -width / 2, -height, width, height);
+      },
+    });
+  }
+
+  const keep = camera.project(home.x, home.y);
+  if (visible(keep, 144, 150))
+    actors.push({
+      p: keep,
+      draw: () => {
+        shadow(154);
+        if (obscuresHero(keep, 126, 130)) c.globalAlpha = 0.32;
+        c.translate(0, -40);
+        c.drawImage(glows[4], -82, -96, 164, 160);
+        c.drawImage(fort[frame], -68, -86, 136, 148);
+        c.drawImage(glows[4], -29, -98 + pulse * 3, 58, 58);
+        for (const x of [-23, 23]) {
+          b(x - 3, 9, 6, 12, "#23152b");
+          b(x - 3, 3 + pulse * 2, 6, 9, "#ff7232");
+          b(x - 1, 6, 3, 6, "#fff6ae");
+          c.drawImage(glows[1], x - 22, -14, 44, 44);
+        }
+        b(-28, 32, 56, 5, "#111323");
+        b(-28, 32, (56 * Math.max(0, g.keep)) / 500, 4, "#80ebcf");
+      },
+    });
+  for (const drop of g.drops) {
+    const o = previous.get(drop),
+      x = drop.x + ((o?.x ?? drop.x) - drop.x) * (1 - alpha),
+      y = drop.y + ((o?.y ?? drop.y) - drop.y) * (1 - alpha);
+    const p = camera.project(x, y);
+    if (!visible(p, 28, 28)) continue;
+    actors.push({
+      p,
+      draw: () => {
+        const color = [
+          "#75f9cf",
+          "#ffcb59",
+          "#fd6876",
+          "#ff753a",
+          "#61dbff",
+          "#ed77ff",
+        ][drop.k];
+        const lift =
+          10 + Math.sin(clock * 5 + drop.x) * (drop.pullTime ? 0 : 2);
+        shadow(15);
+        c.translate(0, -lift);
+        if (drop.pullTime && o && !low) {
+          const tail = camera.project(o.x, o.y, lift);
+          c.strokeStyle = color + "99";
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo((tail.x - p.x) / p.scale, (tail.y - p.y) / p.scale + lift);
+          c.stroke();
+        }
+        if (!low) c.drawImage(glows[drop.k === 0 ? 4 : 0], -14, -14, 28, 28);
+        if (drop.k < 2) {
+          const w =
+            drop.k === 0 ? 5 : 3 + Math.abs(Math.cos(clock * 4 + drop.y)) * 3;
+          b(-w - 1, -5, 2 * w + 2, 10, "#10182a");
+          b(-w, -4, 2 * w, 8, color);
+          b(-w * 0.5, -6, w, 12, color);
+          b(-w * 0.5, -4, 2, 5, "#fff9bf");
+        } else {
+          b(-9, -10, 18, 18, "#101429");
+          text({ x: 0, y: 4 }, ["", "", "+", "!", "»", "✦"][drop.k], color);
+        }
+      },
+    });
+  }
+  for (const t of g.towers) {
+    const p = camera.project(t.x, t.y);
+    const size = 68 + t.l * 5;
+    if (!visible(p, size, size)) continue;
+    actors.push({
+      p,
+      draw: () => {
+        let motion = recoil.get(t);
+        if (!motion) {
+          motion = { cd: t.cd, shot: -1 };
+          recoil.set(t, motion);
+        }
+        if (t.cd > motion.cd && t.cd > 0.1) motion.shot = clock;
+        motion.cd = t.cd;
+        const kick = Math.max(0, 1 - (clock - motion.shot) * 6);
+        shadow(size);
+        if (obscuresHero(p, size * 0.67, size * 0.85)) c.globalAlpha = 0.4;
+        if (!low) c.drawImage(glows[t.k], -40, -70, 80, 80);
+        c.drawImage(
+          turrets[t.l - 1][t.k][frame],
+          -size / 2,
+          -size * 0.86 + kick * 7,
+          size,
+          size - kick * 7,
+        );
+        for (let i = 0; i < t.l; i++) b(-7 + i * 6, -4, 4, 4, "#fff7bc");
+        if (kick > 0) {
+          c.globalAlpha *= kick;
+          c.drawImage(glows[t.k], -38, -80, 76, 76);
+        }
+      },
+    });
   }
   if (ghost) {
-    c.globalAlpha = 0.55;
-    c.drawImage(art[kind], ghost.x - 36, ghost.y - 42, 73, 73);
-    c.globalAlpha = 1;
+    const p = camera.project(ghost.x, ghost.y);
+    if (visible(p, 73, 73))
+      actors.push({
+        p,
+        draw: () => {
+          c.globalAlpha = 0.65;
+          c.drawImage(art[kind], -36, -63, 73, 73);
+        },
+      });
   }
   for (const m of g.mobs) {
-    if (
-      Math.abs(m.x - g.hero.x) > W / z / 2 + 60 ||
-      Math.abs(m.y - g.hero.y) > H / z / 2 + 60
-    )
-      continue;
     const size = m.k === 5 ? 124 : m.elite ? 75 : [44, 48, 62, 54, 52][m.k];
     const o = previous.get(m),
       blend = o?.id === m.id ? 1 - alpha : 0;
     const x = m.x + ((o?.x ?? m.x) - m.x) * blend,
       y = m.y + ((o?.y ?? m.y) - m.y) * blend;
-    const f =
-      m.ice > 0 || m.stun > 0
-        ? 0
-        : (Math.floor(clock * (m.k === 1 ? 16 : 10)) + m.id) % 8;
-    c.drawImage(frames[7 + m.k][f], x - size / 2, y - size / 2, size, size);
-    if ((flashes.get(m) ?? 0) > clock)
-      c.drawImage(glows[6], x - size / 2, y - size / 2, size, size);
-    if (m.ice > 0) circle(m, size * 0.38, "#8eebff");
-    if (m.elite || m.ice > 0 || m.stun > 0 || m.slow > 0)
-      text(
-        { x: m.x, y: m.y - 16 },
-        m.ice > 0 ? "❄" : m.stun > 0 ? "ϟ" : m.slow > 0 ? "↓" : "★",
-        m.elite ? "#ffc858" : "#9efaff",
-      );
+    const p = camera.project(x, y);
+    if (!visible(p, size, size)) continue;
+    if (m.ice > 0) circle({ x, y }, size * 0.38, "#8eebff");
+    actors.push({
+      p,
+      draw: () => {
+        const f =
+          m.ice > 0 || m.stun > 0
+            ? 0
+            : (Math.floor(clock * (m.k === 1 ? 16 : 10)) + m.id) % 8;
+        if (!low) shadow(size * 0.82);
+        if (obscuresHero(p, size * 0.7, size * 0.8)) c.globalAlpha = 0.62;
+        c.drawImage(frames[7 + m.k][f], -size / 2, -size * 0.86, size, size);
+        if ((flashes.get(m) ?? 0) > clock)
+          c.drawImage(glows[6], -size / 2, -size * 0.86, size, size);
+        if (m.elite || m.ice > 0 || m.stun > 0 || m.slow > 0)
+          text(
+            { x: 0, y: -size * 0.83 },
+            m.ice > 0 ? "❄" : m.stun > 0 ? "ϟ" : m.slow > 0 ? "↓" : "★",
+            m.elite ? "#ffc858" : "#9efaff",
+          );
+      },
+    });
+  }
+  actors.push({
+    p: hero,
+    draw: () => {
+      shadow(74);
+      c.translate(0, -36);
+      animateWizard(c, g, frame);
+    },
+  });
+  actors.sort((a, b) => a.p.y - b.p.y);
+  for (const { p, draw } of actors) {
+    c.save();
+    c.translate(p.x, p.y);
+    c.scale(p.scale, p.scale);
+    draw();
+    c.restore();
   }
   if (g.warning) {
-    circle(g.warning, 95, "#ff524f");
-    circle(g.warning, (95 * g.warning.time) / 1.6, "#ffb758");
-    text({ x: g.warning.x, y: g.warning.y - 45 }, "MOVE!", "#fff4c1");
+    const p = camera.project(g.warning.x, g.warning.y, 62);
+    if (p.scale > 0) text(p, "MOVE!", "#fff4c1");
   }
-  c.save();
-  c.translate(hx, hy);
-  animateWizard(c, g, frame);
-  c.restore();
+
+  if (!low && settings.particles) {
+    for (let j = 0; j < 185; j++) {
+      const x = ((j * 319) % 1601) - 800 + Math.sin(j + clock * 0.75) * 10,
+        y = ((j * 113 + 1600 - ((clock * 9) % 1600)) % 1600) - 800;
+      const p = camera.project(x, y, 25 + Math.cos(j + clock) * 17);
+      if (visible(p, 4, 4))
+        b(
+          p.x,
+          p.y,
+          2 * p.scale,
+          2 * p.scale,
+          Math.sin(clock * 2 + j) > 0.5 ? "#ffdf83aa" : "#93ffc044",
+        );
+    }
+  }
   for (const a of g.shots) {
     const o = previous.get(a),
       target = g.byId.get(a.target);
     const x = a.x + ((o?.x ?? a.x) - a.x) * (1 - alpha),
       y = a.y + ((o?.y ?? a.y) - a.y) * (1 - alpha);
+    const p = camera.project(x, y, 28);
+    if (!visible(p, 70, 32)) continue;
     c.save();
-    c.translate(x, y);
-    if (target) c.rotate(Math.atan2(target.y - y, target.x - x));
+    c.translate(p.x, p.y);
+    c.scale(p.scale, p.scale);
+    if (target) {
+      const aim = camera.project(
+        target.x,
+        Math.min(camera.rowY(camera.zoom * 6), target.y),
+        28,
+      );
+      c.rotate(Math.atan2(aim.y - p.y, aim.x - p.x));
+    }
     const color = weapons[a.k].color;
     if (!low) c.drawImage(glows[a.k], -20, -20, 40, 40);
     b(-26, -1, 21, 3, color + "66");
@@ -487,11 +623,13 @@ export function render(
       continue;
     }
     c.globalAlpha = Math.min(1, e.t * 4);
+    const p = camera.project(e.x, e.y);
     if (e.label === "Heal" && e.k === 4 && e.r === 115) {
-      // Support casts can coincide. Use rising crosses instead of stacked blast rings.
+      // Simultaneous support casts share the same patch of ground.
+      if (!visible(p, 60, 90)) continue;
       for (let j = -1; j <= 1; j++) {
-        const x = e.x + j * 21,
-          y = e.y - 50 + e.t * 100 - Math.abs(j) * 11;
+        const x = p.x + j * 21 * p.scale,
+          y = p.y - (65 - e.t * 100 + Math.abs(j) * 11) * p.scale;
         b(x - 5, y - 2, 11, 4, "#b5f36b");
         b(x - 2, y - 5, 4, 11, "#b5f36b");
       }
@@ -500,23 +638,27 @@ export function render(
     if (e.r === 17 && !e.label && settings.particles && !low) {
       const age = 0.42 - e.t;
       for (let j = 0; j < 7; j++) {
-        const x = e.x + Math.cos(j * 4.5) * age * 74,
-          y = e.y + Math.sin(j * 4.5) * age * 68 - 90 * age + 280 * age * age;
-        b(x, y, 4, 4, j % 2 ? "#ff6762" : "#ffd889");
+        const q = camera.project(
+          e.x + Math.cos(j * 4.5) * age * 74,
+          e.y + Math.sin(j * 4.5) * age * 68,
+          14 + 90 * age - 280 * age * age,
+        );
+        if (visible(q, 4, 4))
+          b(q.x, q.y, 4 * q.scale, 4 * q.scale, j % 2 ? "#ff6762" : "#ffd889");
       }
       continue;
     }
     if (e.r) {
       const r = e.r * (1 - e.t * 1.8);
       const life = 1 - e.t / 0.42;
-      if (!low) {
-        const radius = e.r * (0.65 + life * 0.55);
+      if (!low && visible(p, 2 * e.r, e.r)) {
+        const radius = e.r * (0.65 + life * 0.55) * p.scale;
         c.drawImage(
           glows[e.k],
-          e.x - radius,
-          e.y - radius,
+          p.x - radius,
+          p.y - radius * 0.85,
           radius * 2,
-          radius * 2,
+          radius * 1.45,
         );
       }
       circle(e, e.k === 5 ? e.r * (1 - life) : r, color);
@@ -528,40 +670,88 @@ export function render(
             (e.k === 5 ? 1 - life : Math.sqrt(life)) *
             (0.6 + (j % 4) * 0.15) *
             e.r;
-          const x = e.x + Math.cos(angle) * reach,
-            y = e.y + Math.sin(angle) * reach;
-          const size = 2 + 10 * (1 - life);
-          b(x - size / 2, y - size / 2, size, size, color);
-          b(x - size / 4, y - size / 4, size * 0.5, size * 0.5, "#fff5bc");
+          const q = camera.project(
+            e.x + Math.cos(angle) * reach,
+            e.y + Math.sin(angle) * reach,
+            Math.sin(life * Math.PI) * 24,
+          );
+          if (!visible(q, 12, 12)) continue;
+          const size = (2 + 10 * (1 - life)) * q.scale;
+          b(q.x - size / 2, q.y - size / 2, size, size, color);
+          b(q.x - size / 4, q.y - size / 4, size * 0.5, size * 0.5, "#fff5bc");
         }
       }
       if (settings.particles && !low)
-        for (let j = 0; j < 9; j++)
-          b(e.x + Math.cos(j * 7) * r, e.y + Math.sin(j * 7) * r, 4, 4, color);
+        for (let j = 0; j < 9; j++) {
+          const q = camera.project(
+            e.x + Math.cos(j * 7) * r,
+            e.y + Math.sin(j * 7) * r,
+            5,
+          );
+          if (visible(q, 4, 4)) b(q.x, q.y, 4 * q.scale, 4 * q.scale, color);
+        }
     } else if (!e.label) {
+      // Project both ends of each lightning link, including the height of the coil.
       c.strokeStyle = color;
       c.lineWidth = 5;
       c.beginPath();
-      c.moveTo(e.x, e.y);
-      for (let j = 1; j <= 6; j++)
-        c.lineTo(
+      const near = camera.rowY(camera.zoom * 4);
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6;
+        const link = camera.project(
           e.x +
-            ((e.end.x - e.x) * j) / 6 +
-            (j === 6 ? 0 : Math.sin(j * 13 + clock * 58) * 13),
-          e.y + ((e.end.y - e.y) * j) / 6,
+            (e.end.x - e.x) * t +
+            (j === 0 || j === 6 ? 0 : Math.sin(j * 13 + clock * 58) * 13),
+          Math.min(near, e.y + (e.end.y - e.y) * t),
+          43 - 23 * t,
         );
+        c.lineTo(link.x, link.y);
+      }
       c.stroke();
       c.lineWidth = 2;
       c.strokeStyle = "white";
       c.stroke();
     }
-    if (e.label) text({ x: e.x, y: e.y - 60 + e.t * 80 }, e.label, color);
+    if (e.label && visible(p, 120, 90))
+      text({ x: p.x, y: p.y - (78 - e.t * 80) * p.scale }, e.label, color);
   }
   c.restore();
-  const s = Math.min(122, W * 0.17, H * 0.24),
-    x = W - s - 6,
-    y = W < 860 ? 75 : 8;
-  b(x, y, s, s, "#060819bd");
+  const { size: s, x, y } = camera.map;
+  c.save();
+  c.imageSmoothingEnabled = false;
+  b(x - 3, y - 3, s + 6, s + 6, "#0b0d20");
+  b(x - 1, y - 1, s + 2, s + 2, "#82688d");
+  for (const dx of [-1, 1])
+    for (const dy of [-1, 1]) {
+      const a = x + ((dx + 1) * s) / 2,
+        btm = y + ((dy + 1) * s) / 2;
+      b(a + dx * 2, btm + dy * 2, -dx * 8, -dy * 2, "#efba69");
+      b(a + dx * 2, btm + dy * 2, -dx * 2, -dy * 8, "#efba69");
+    }
+  c.drawImage(mapTile.canvas, x, y, s, s);
+  b(x, y, s, s, "#100e2482");
+  // Mark the visible wedge so enemies approaching from behind are easy to spot.
+  c.beginPath();
+  c.rect(x, y, s, s);
+  c.clip();
+  c.beginPath();
+  const far = camera.project(hx, -825).y;
+  for (const [sx, sy] of [
+    [0, far],
+    [W, far],
+    [W, H],
+    [0, H],
+  ]) {
+    const p = camera.unproject(sx, sy)!;
+    c.lineTo(x + s * (0.5 + p.x / 1650), y + s * (0.5 + p.y / 1650));
+  }
+  c.closePath();
+  c.fillStyle = "#6bc5c22b";
+  c.fill();
+  c.lineWidth = 1;
+  c.strokeStyle = "#88dad877";
+  c.stroke();
+  c.restore();
   function dot(p: Point, color: string, r: number) {
     b(
       x + s * (0.5 + p.x / 1650) - r / 2,

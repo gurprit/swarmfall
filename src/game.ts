@@ -14,6 +14,8 @@ export type Mob = Point & {
   cd: number;
 };
 type Shot = Point & { target: number; k: number; l: number; d: number };
+// Open with the keep beside the wizard, clear of the hat and staff.
+export const startPoint = { x: 120, y: 64 };
 export const home = { x: 0, y: 0 },
   dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number) => Math.max(-750, Math.min(750, v));
@@ -48,7 +50,7 @@ class Grid {
 }
 export class Game {
   phase: "prep" | "fight" | "choose" | "dead" | "won" = "prep";
-  hero: Tower = { x: 0, y: 80, k: 6, l: 1, paid: 0, cd: 0 };
+  hero: Tower = { ...startPoint, k: 6, l: 1, paid: 0, cd: 0 };
   hp = 100;
   keep = 500;
   cash = 135;
