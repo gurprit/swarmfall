@@ -355,6 +355,7 @@ export function defender(
   mood: Mood = "calm",
   pose: "idle" | "cast" | "slash" = "idle",
   phase: 0 | 1 | 2 = 0,
+  robe?: string,
 ) {
   const c = surface(44, 60),
     b = paint(c),
@@ -373,9 +374,9 @@ export function defender(
     wine = "#78213a",
     red = "#bd3934",
     silk = "#f4633e",
-    violet = "#7144ba",
-    indigo = "#352565",
-    trim = "#bd9aff",
+    violet = robe ? "color-mix(in srgb," + robe + " 63%, #301b5a)" : "#7144ba",
+    indigo = robe ? "color-mix(in srgb," + robe + " 28%, #15082e)" : "#352565",
+    trim = robe ?? "#bd9aff",
     hair = "#211c29",
     rim = "#0d0c19";
   function patch(x: number, y: number, w: number, h: number, col: string) {

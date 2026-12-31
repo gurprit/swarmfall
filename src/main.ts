@@ -1,3 +1,6 @@
+import { Session } from "./multiplayer";
+import { RaidView } from "./raidFrame";
+import { colors, rate } from "./raid";
 import { read, write, temporary } from "./storage";
 import { icons, workshop, animateRelic, guide, summary } from "./workshop";
 import { bossName, towerIds, chapter, chapters } from "./data";
@@ -19,6 +22,7 @@ import {
 const main = document.querySelector("main")!,
   debug = new URLSearchParams(location.search).has("debug");
 const el = (id: string) => document.getElementById(id)!;
+let session: Session | undefined;
 let game: Game | null = null,
   paused = false,
   kind = -1,
@@ -30,7 +34,7 @@ let game: Game | null = null,
 const keys = new Set<string>();
 const joy = new Joystick();
 function save() {
-  if (!game || debug) return;
+  if (!game || debug || session) return;
   if (game.phase === "dead") write("run");
   else write("run", game.save());
   if (game.phase === "won") write("crown", "1");
@@ -41,18 +45,23 @@ function clear() {
   focus = ghost = undefined;
 }
 function menu() {
+  session?.stop();
+  session = undefined;
+  keys.clear();
+  joy.reset();
   game = null;
   paused = false;
   clear();
   main.innerHTML =
     '<section class="menu"><h1>SWARMFALL</h1><div class="tag">◆ &nbsp; ARCANE FORGE &nbsp; ◆</div><button class="gold" id="play">PLAY</button>' +
     (read("run") && !debug ? '<button id="continue">CONTINUE</button>' : "") +
+    '<button id="multiplayer">MULTIPLAYER<small>Public co-op · Up to 8</small></button>' +
     (read("crown") ? '<button id="nightmare">NIGHTMARE</button>' : "") +
     '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button>' +
     (temporary
       ? "<small>Progress lasts until you close this page.</small>"
       : "") +
-    '</section><div class="version">V.0.5 &nbsp; / &nbsp; ' +
+    '</section><div class="version">V.0.6 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : read("best")
@@ -68,6 +77,27 @@ function panel(title: string, html: string) {
     "</h2>" +
     html +
     "</div></section>";
+}
+function multiplayer() {
+  session?.stop();
+  const status = (message: string, failed: boolean) => {
+    game = null;
+    paused = false;
+    keys.clear();
+    panel(
+      "Multiplayer",
+      "<p>" +
+        message +
+        "</p>" +
+        (failed
+          ? '<button id="multiplayer" class="gold">Retry</button>'
+          : "<p>Defend one keep together. Your shield and XP are shared. Towers and spells upgrade automatically.</p>") +
+        '<button id="menu">Back to title</button>',
+    );
+  };
+  status("Joining the shared field…", false);
+  session = new Session((view) => begin(view), status);
+  session.start();
 }
 let selection = 11;
 function openForge(g: Game, k: number, flash = false) {
@@ -127,6 +157,15 @@ function options() {
 function pause() {
   if (!game) return;
   paused = true;
+  if (session) {
+    keys.clear();
+    session.steer(0, 0);
+    panel(
+      "Multiplayer",
+      '<p>The battle continues while this menu is open.</p><button id="resume" class="gold">Return to battle</button><button id="settings">Settings</button><button id="menu">Leave battle</button>',
+    );
+    return;
+  }
   save();
   panel(
     "Paused",
@@ -216,7 +255,7 @@ function screen() {
           .join("") +
         "</div>"
       : "") +
-    (debug
+    (debug && !session
       ? '<details><summary id="fps">Debug</summary>Wave <input id="wn" type="number" value="' +
         g.n +
         '"> Seed <input id="seed" value="' +
@@ -232,6 +271,10 @@ function screen() {
     stick.hidden = true;
   } else {
     stick.onpointerdown = (e) => joy.start(e, stick);
+  }
+  if (session) {
+    el("pause").setAttribute("aria-label", "Battle menu");
+    el("pause").classList.add("battleMenu");
   }
   info();
   hud();
@@ -295,7 +338,8 @@ function hud() {
       p.innerHTML = s;
     }
   }
-  put("hp", bar("HP", g.hp, 100));
+  const raid = g instanceof RaidView ? g : undefined;
+  put("hp", bar(raid ? "Ward" : "HP", g.hp, 100));
   put("base", bar("Keep", g.keep, 500));
   put(
     "wave",
@@ -304,10 +348,28 @@ function hud() {
       "<br>" +
       (g.phase === "prep" ? "Prepare" : g.left + g.mobs.length + " left"),
   );
-  put("xp", bar("Lv " + g.level + " ·", g.xp, g.need));
-  put("scrap", "Scrap<br>" + g.cash);
+  if (raid) {
+    put(
+      "scrap",
+      '<b style="color:' +
+        colors[raid.seat - 1] +
+        '">P' +
+        raid.seat +
+        "</b><br>" +
+        raid.team.length +
+        " online",
+    );
+    put("xp", "Team Lv " + g.level + "<br>" + g.kills + " kills");
+  } else {
+    put("xp", bar("Lv " + g.level + " ·", g.xp, g.need));
+    put("scrap", "Scrap<br>" + g.cash);
+  }
   if (g.phase === "fight")
     for (let i = 0; i < 4; i++) {
+      if (raid) {
+        const icon = el("cd" + i).parentElement!;
+        if (icon.hidden !== i >= raid.n + 1) icon.hidden = i >= raid.n + 1;
+      }
       if (g.forge.ranks[i])
         put(
           "cd" + i,
@@ -322,30 +384,43 @@ function hud() {
   if (tutorial === 5 && (g.xp || g.level > 1)) tutorial = 0;
   put(
     "tip",
-    boss
-      ? bar(bossName(g.n) || "Colossus", boss.hp, boss.max)
-      : [
+    raid && raid.status
+      ? [
           "",
-          settings.floatingStick
-            ? "Drag on the field to move, or use WASD or arrow keys"
-            : "Move with the joystick, WASD or arrow keys",
-          "Select Arrow, tap open ground near the keep, then Build",
-          "Start Wave to defend the keep",
-          "Approach red dots to fire automatically",
-          "Walk over green gems for XP and gold for scrap",
-        ][tutorial] ||
-          (g.phase === "prep" && g.drops.length
-            ? "Collect loot before starting the next wave"
-            : g.power > 0
-              ? "Double damage "
-              : "") + (g.speed > 0 ? "Haste" : ""),
+          "Wave cleared · Next wave",
+          "Defeat · New battle",
+          "Victory! · New battle",
+        ][raid.status] +
+          " in " +
+          Math.ceil(raid.rest / 30)
+      : boss
+        ? bar(bossName(g.n) || "Colossus", boss.hp, boss.max)
+        : raid && raid.team.length === 1
+          ? "Field open · Friends can join now"
+          : [
+              "",
+              settings.floatingStick
+                ? "Drag on the field to move, or use WASD or arrow keys"
+                : "Move with the joystick, WASD or arrow keys",
+              "Select Arrow, tap open ground near the keep, then Build",
+              "Start Wave to defend the keep",
+              "Approach red dots to fire automatically",
+              "Walk over green gems for XP and gold for scrap",
+            ][tutorial] ||
+            (g.phase === "prep" && g.drops.length
+              ? "Collect loot before starting the next wave"
+              : g.power > 0
+                ? "Double damage "
+                : "") + (g.speed > 0 ? "Haste" : ""),
   );
-  if (debug) put("fps", Math.round(fps) + " FPS · " + g.mobs.length + " mobs");
+  if (debug && !session)
+    put("fps", Math.round(fps) + " FPS · " + g.mobs.length + " mobs");
 }
 main.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
   unlock();
+  if (id === "multiplayer") return multiplayer();
   if (
     id === "play" ||
     id === "restart" ||
@@ -365,7 +440,7 @@ main.onclick = (e) => {
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Your sheep and orbiting blades start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Multiplayer puts up to eight wizards in one public battle. Dodge red circles to protect the shared ward. The first wizard hosts. Direct connections may reveal your IP address to the other end.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Your sheep and orbiting blades start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
   if (id === "forge")
@@ -466,7 +541,8 @@ document.addEventListener("visibilitychange", () => {
 });
 window.onpagehide = () => {
   joy.reset();
-  save();
+  if (session) menu();
+  else save();
 };
 class Arena extends Phaser.Scene {
   acc = 0;
@@ -478,6 +554,14 @@ class Arena extends Phaser.Scene {
     const g = game;
     if (g && !paused && (g.phase === "fight" || g.phase === "prep")) {
       const down = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+      if (session) {
+        session.steer(
+          joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
+          joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
+        );
+        hud();
+        return;
+      }
       this.acc += dt;
       while (this.acc >= 1 / 30) {
         const before: Game["phase"] = g.phase,
@@ -522,7 +606,9 @@ class Arena extends Phaser.Scene {
         ghost,
         kind,
         fps < 42,
-        Math.min(1, this.acc * 30),
+        game instanceof RaidView
+          ? Math.min(1, ((performance.now() - game.updated) * rate) / 1000)
+          : Math.min(1, this.acc * 30),
       ),
     );
   }

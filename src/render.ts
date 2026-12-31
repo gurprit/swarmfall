@@ -1,3 +1,5 @@
+import { RaidView } from "./raidFrame";
+import { colors } from "./raid";
 import { read } from "./storage";
 import { forgeSprite, foeSprite } from "./forgeArt";
 import { draw as arcane, elements } from "./arcaneForge";
@@ -55,11 +57,12 @@ function wizard(
   mood: Mood,
   pose: "idle" | "cast" | "slash",
   phase: 0 | 1 | 2,
+  robe?: string,
 ) {
-  const key = [f, walk, mood, pose, phase].join();
+  const key = [f, walk, mood, pose, phase, robe].join();
   let img = poses.get(key);
   if (!img) {
-    img = defender(f, walk, mood, pose, phase);
+    img = defender(f, walk, mood, pose, phase, robe);
     if (poses.size >= 192) poses.delete(poses.keys().next().value!);
     poses.set(key, img);
   }
@@ -159,7 +162,14 @@ function animateWizard(
   const f = walking
     ? Math.floor((previous.get(g.hero)?.travel ?? 0) / 12) % 8
     : frame;
-  const img = wizard(f, walking, mood, beat?.pose ?? "idle", beat?.phase ?? 0);
+  const img = wizard(
+    f,
+    walking,
+    mood,
+    beat?.pose ?? "idle",
+    beat?.phase ?? 0,
+    g instanceof RaidView ? colors[g.seat - 1] : undefined,
+  );
   const portrait = document.getElementById(
     "portrait",
   ) as HTMLCanvasElement | null;
@@ -237,6 +247,7 @@ function remember(p: Point & { id?: number }) {
 }
 export function snapshot(g: Game) {
   remember(g.hero);
+  if (g instanceof RaidView) for (const mate of g.team) remember(mate);
   for (const u of g.forge.units) remember(u);
   for (const u of g.forge.orbits) remember(u);
   for (const m of g.mobs) remember(m);
@@ -719,8 +730,8 @@ export function render(
         const a = u.angle - j * (k === 15 ? -0.05 : 0.05),
           r = k === 16 ? 115 : weapons[k].r;
         const q = camera.project(
-          hx + Math.cos(a) * r,
-          hy + Math.sin(a) * r,
+          x + (Math.cos(a) - Math.cos(u.angle)) * r,
+          y + (Math.sin(a) - Math.sin(u.angle)) * r,
           u.lift,
         );
         if (visible(q, 10, 10))
@@ -774,10 +785,49 @@ export function render(
   }
   for (const u of g.forge.orbits) drawAlly(u);
   for (const u of g.forge.units) drawAlly(u);
+  function badge(id: number, local = false) {
+    const color = colors[id - 1];
+    b(-19, -123, 38, 19, "#0a0b20e6");
+    b(-19, -105, 38, 2, color);
+    text({ x: 0, y: -109 }, local ? "YOU" : "P" + id, color);
+  }
+  if (g instanceof RaidView) {
+    for (const mate of g.team) {
+      if (mate.id === g.seat) continue;
+      const o = previous.get(mate);
+      const p = camera.project(
+        mate.x + ((o?.x ?? mate.x) - mate.x) * (1 - alpha),
+        mate.y + ((o?.y ?? mate.y) - mate.y) * (1 - alpha),
+      );
+      if (!visible(p, 88, 120)) continue;
+      actors.push({
+        p,
+        draw: () => {
+          const moving = !!o && (o.x !== mate.x || o.y !== mate.y);
+          const attacking = mate.cd > 0.1 && mate.strike > 0;
+          const img = wizard(
+            frame,
+            moving,
+            attacking ? "focused" : "calm",
+            attacking ? (mate.melee ? "slash" : "cast") : "idle",
+            mate.cd > 0.2 ? 1 : 2,
+            colors[mate.id - 1],
+          );
+          if (obscuresHero(p, 70, 100)) c.globalAlpha = 0.55;
+          shadow(70);
+          badge(mate.id);
+          if (attacking ? Math.cos(mate.aim) < 0 : o && o.x > mate.x)
+            c.scale(-1, 1);
+          c.drawImage(img, -44, -112, 88, 120);
+        },
+      });
+    }
+  }
   actors.push({
     p: hero,
     draw: () => {
       shadow(74);
+      if (g instanceof RaidView) badge(g.seat, true);
       c.translate(0, -36);
       animateWizard(c, g, frame, accents);
     },
@@ -1072,7 +1122,9 @@ export function render(
   for (const m of g.mobs) dot(m, "#ff6367", m.k === 5 ? 7 : m.k >= 6 ? 4 : 2);
   for (const t of g.towers) dot(t, "#ffd173", 3);
   dot(home, "white", 6);
-  dot(g.hero, "#43ffc1", 5);
+  if (g instanceof RaidView)
+    for (const p of g.team) dot(p, colors[p.id - 1], 5);
+  dot(g.hero, g instanceof RaidView ? "#ffffff" : "#43ffc1", 5);
   // Sample new contact events at age zero before advancing the visual clock.
   clock += dt;
 }

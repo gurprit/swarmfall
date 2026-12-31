@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "vitest run tests/game.test.ts",
+    "test": "vitest run tests/game.test.ts tests/raid.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:lab": "vite build tools --config vite.config.ts --outDir ../dist/lab",
@@ -24,6 +24,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "peer": "^1.0.2",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
@@ -33,6 +34,7 @@
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.2",
     "@fontsource/press-start-2p": "^6.0.1",
+    "peerjs": "^1.5.5",
     "phaser": "^3.90.0"
   },
   "private": true

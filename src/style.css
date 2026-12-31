@@ -684,3 +684,57 @@ meter::-moz-meter-bar {
     justify-self: center;
   }
 }
+
+.menu #multiplayer {
+  background: linear-gradient(#194951, #112837);
+  border-color: #53cdb8;
+  border-bottom-color: #267572;
+  color: #afffee;
+  padding: 3px;
+  min-height: 46px;
+}
+.menu #multiplayer:hover {
+  background: #226266;
+}
+#multiplayer small {
+  display: block;
+  margin-top: 5px;
+  font:
+    bold 13px/1 "Chakra Petch",
+    sans-serif;
+  color: #fff2cb;
+}
+#pause.battleMenu:after {
+  content: "☰";
+  border: 0;
+  width: auto;
+  height: auto;
+  font: bold 22px/1 sans-serif;
+}
+@media (max-width: 700px) and (min-height: 531px) and (max-height: 700px) {
+  .menu {
+    padding-bottom: 7vh;
+  }
+  .menu button {
+    height: 7.7vh;
+    min-height: 39px;
+    font-size: 12px;
+  }
+  .menu .tag {
+    margin: 20px 0 3vh;
+  }
+}
+@media (max-height: 410px) {
+  .menu button {
+    height: 10vh;
+    min-height: 29px;
+    font-size: 10px;
+  }
+  .menu .tag {
+    margin: 10px auto;
+  }
+  #multiplayer small {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+}

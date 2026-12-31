@@ -1,14 +1,25 @@
 # Swarmfall
 
-**Arcane Forge · 0.5** is a single-player browser game. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. The game runs locally and needs no account.
+**Arcane Forge · 0.6** has an offline solo campaign and a public co-op battle for up to eight wizards. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. Neither mode needs an account.
 
 [Play in your browser](https://gurprit.github.io/swarmfall/) · [Download the standalone game](https://raw.githubusercontent.com/gurprit/swarmfall/gh-pages/Swarmfall-Arcane-Forge.zip)
 
 On Android, open the play link in Chrome. For offline use, extract the ZIP before opening the HTML file. A browser that blocks storage can keep progress only while the page stays open. The hosted game, local copies and different browsers may each have separate saves.
 
+## Multiplayer
+
+Open the play link on each device and tap **Multiplayer**. Everyone joins the same public battlefield automatically. Whoever arrives first starts fighting immediately. Check the online count and the colored player numbers to find teammates. Your wizard has a **YOU** marker and a white dot on the minimap.
+
+- Drag anywhere on the field or use WASD or arrow keys. Each wizard attacks automatically and gets their own orbiting swords and shield. Red circles mark incoming blasts. Move out before the ring closes.
+- Defend a shared keep and a team health bar called the Ward. Anyone can collect XP and heals for the group. Spell drops give a bonus cast to the wizard who picks them up.
+- Towers, spells and team upgrades advance automatically. There are 20 waves with three-second breaks. Defeat or victory starts a new battle after six seconds. The battle menu lets you leave without changing your solo save.
+- The first player hosts. Keep the host tab in the foreground. If the host leaves, remaining players try to find a new host and start a fresh battle. A full field asks newcomers to retry. There are no private rooms, accounts, persistent raid saves or host verification.
+
+**Network and privacy.** This is a public peer-hosted game. PeerJS uses a WebSocket for matchmaking. Browser connections use WebRTC data channels and may use STUN or TURN. Direct connections can expose network addresses to the other endpoint. Only movement and gameplay data are needed. No camera or microphone permissions are required. Mobile sleep, restrictive networks or a signaling outage can interrupt a run. The host controls the simulation, so use this for casual play.
+
 ## Run locally
 
-Use Node 22 or 24 with npm. No API keys, backend or runtime CDN are needed.
+Use Node 22 or 24 with npm. The solo game runs entirely in the browser. Multiplayer uses PeerJS Cloud by default.
 
 ```sh
 npm ci
@@ -25,7 +36,11 @@ Open the local URL printed by Vite. For a phone on a trusted LAN, run `npm run d
 | npm run e2e | Playwright against the built HTML on loopback port 4201. Build first. Install Chromium via npx playwright install chromium if /usr/bin/chromium is absent |
 | npm run bench | Seeded simulation benchmark |
 
-## Field guide
+### Local multiplayer testing
+
+Run `npx peerjs --host 127.0.0.1 --port 4202` in another terminal. Open the Vite game on `127.0.0.1` with `?localRaid` in two browser windows. This loopback-only switch keeps tests off the public field. Playwright starts the local signaling server automatically. On managed machines blocking direct WebRTC, `RAID_TEST_TURN=1 npm run e2e` expects a test-only TURN server on loopback TCP port 4203 with the local credentials in `tests/raid.e2e.ts`. Never expose that test relay to a network.
+
+## Solo field guide
 
 Choose **How to Play → Play tutorial** for a guided run. Play starts a new save immediately. Continue resumes the last autosave. Escape or the pause button opens the run menu. Move with WASD, arrow keys or the virtual stick. The defender aims automatically. The minimap marks the keep in white, threats in red and the defender in mint. The shaded wedge shows the ground in view. Watch for enemies outside it, particularly to the south.
 
@@ -59,6 +74,8 @@ Append `?debug` to the page URL and expand the FPS readout. Reset selects a wave
 
 ## Architecture and design decisions
 
+- `src/multiplayer.ts` uses one versioned PeerJS ID to elect the host. Guests send two signed bytes of movement input. The host assigns seats, clamps movement, and drops stale movement after half a second. Only the host simulates enemies, projectiles, pickups and damage. `src/raidFrame.ts` sends self-contained numeric frames 15 times per second, skips backed-up connections, and bounds record counts before rendering. The camera follows each player's own wizard.
+- `src/raid.ts` schedules waves at 75% of the solo spawn duration. A wave starts with the solo count multiplied by (2 + the number of wizards), capped at 1,200 scheduled enemies. A late join adds reinforcements for the remaining part of the wave. Rejoining the same seat cannot repeatedly inflate a wave. Summons and splits are extra.
 - `src/game.ts` runs at 30 fixed ticks per second. Inputs are movement vectors and discrete commands. An unsigned 32-bit linear congruential generator controls spawns, drops, combat rolls and card draws. JSON snapshots include RNG state, projectile target IDs, cooldowns and cards. The grid, ID lookup and enemy pool are transient. Restore rebuilds the lookup and grid. Replays require identical input ticks.
 - `src/data.ts` holds weapon and enemy templates, card names and wave curves. Game.fire selects targets through a 100-unit spatial grid. Game.impact resolves damage, chill, freeze, stun and gravity marks. Splash uses nearby cells and avoids recursive reactions. Additional effects can hook into impact and blast. Enemies pass through each other. Cells are refreshed each tick.
 - `src/main.ts` handles Phaser lifecycle, DOM menus, touch input, autosave every five seconds and on transitions, and local preferences. `src/joystick.ts` captures a single pointer, distinguishes taps from steering and resets movement when the gesture ends. `src/render.ts` paints the camera, HUD map and bounded effects on Phaser's canvas. Below 42 estimated FPS it lowers ground resolution and skips decorative particles and some glows. `src/art.ts` generates original pixel artwork. Web Audio synthesizes short effects. No music is bundled.
@@ -105,7 +122,11 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-37 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Twelve Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+42 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Fourteen Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+
+With seed 1234 and circular patrols, the first wave produced 288 kills for two simulated wizards and 720 for eight, including splits. The eight-wizard run peaked at 138 enemies alive across the arena. These figures measure simulation load, not rendered phone performance.
+
+The multiplayer browser test uses two Chromium contexts and local signaling. It checks shared kills, joining during a wave, leaving, rejoining, a host change and solo save preservation. A separate offline test checks the retry path and solo play. The Cloud run used a loopback TCP TURN relay. Public PeerJS matchmaking and two physical phones on different networks were not verified in this environment.
 
 ### Performance
 
