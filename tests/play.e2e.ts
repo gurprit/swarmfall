@@ -370,3 +370,45 @@ test("fixed touch stick remembers its side across reload and rotation", async ({
   await checkLayout("right");
   await page.close();
 });
+
+test("Arcane Forge crafts powers, saves them, and launches Granny Lodge on mobile", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.tap("#play");
+  await page.tap("#forge");
+  for (const id of [11, 12, 13, 14, 15, 16, 10]) {
+    await page.tap("#power" + id);
+    await expect(page.locator("#power" + id)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  }
+  await page.tap("#power13");
+  await page.tap("#temper");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.tap("#power16");
+  await page.tap("#temper");
+  await expect(page.locator("#temper")).toBeDisabled();
+  await page.reload();
+  await page.tap("#continue");
+  await page.tap("#tower7");
+  await page.touchscreen.tap(542, 151);
+  await page.tap("#build");
+  await page.tap("#start");
+  await expect(page.locator("#cd3")).toBeVisible();
+  await page.waitForTimeout(3200);
+  await page.tap("#pause");
+  const g = Game.load(await page.evaluate(() => localStorage.run));
+  expect(g.forge.ranks).toEqual([1, 0, 0, 1, 1, 0, 1]);
+  expect(g.towers[0].k).toBe(7);
+  expect(errors).toEqual([]);
+  await page.close();
+});

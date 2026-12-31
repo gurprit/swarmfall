@@ -1,6 +1,6 @@
 # Swarmfall
 
-**Build. Upgrade. Annihilate.** Defend the keep through 20 waves, then risk an endless run. This is a browser prototype with one arena and one defender.
+**Arcane Forge · 0.5** is a single-player browser game. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. The game runs locally and needs no account.
 
 ## Run locally
 
@@ -33,6 +33,22 @@ Preparation has no timer. Select a tower, tap the ground at the desired base pos
 
 All drops accelerate toward you within 145 units, plus 40 per Magnet stack. Hunt mint XP gems, gold scrap, health crosses, temporary power and haste, and rare nova drops. Scrap buys towers. XP levels grant a choice among three cards, as does clearing a wave. Rare and legendary cards grant two and three stacks respectively. Protect both health bars. On boss waves, leave the shrinking warning ring before impact and intercept summoned runners.
 
+### Arcane Forge
+
+Before a wave, open **Forge** at the end of the tower bar. Sheep Bomb and two Moon Sabres are active at the start. You get two embers to spend immediately. Select a power, spend an ember to learn or upgrade it, then choose **Back to field**. All learned powers work together until the run ends. Each has three ranks. Advancing a wave grants one ember, or 50 extra scrap once everything is maxed. A glowing spell drop queues a free cast, even for a power you have not learned. Collect it before starting the next wave. Queued casts persist across waves, up to three per spell.
+
+| Power | What it does | Link |
+|---|---|---|
+| Sheep Bomb | Sends up to three bouncing sheep into the pack | Holy Hand Grenade adds a stunning halo |
+| Granny Bomb | A sprinter drops ticking handbags | Granny Lodge fighters drop a bomb on departure |
+| Holy Hand Grenade | Arcs into a radiant blast, healing the wizard at higher ranks | Enables Holy Flock with Sheep Bomb |
+| BFG · Big Fern Gun | Charges a green seed that lashes foes and bursts | Aegis doubles its vine targets |
+| Moon Sabres | Two to four swords sweep the outer ring | Aegis adds chill on contact |
+| Aegis | Counter-rotating shields shove enemies back | Enhances sabres and the BFG |
+| Ember Wyrm | One to three orbiting dragons spit fire | Hive bees explode in flaming honey |
+
+Each chapter ends with a boss. Gilded Maw leaps and releases slimes in Ember Vale, the Colossus calls runners in Moonfen, War Maestro rallies armour in Frostveil and the Rift King opens flanking portals in The Rift. See **How to Play → Bestiary** for enemy tactics. Defeat wave 20 and choose the last reward to unlock **Nightmare** on the title screen. That mode multiplies enemy health by 1.65 and standard approach speed by 1.14. Endless starts at wave 21 and keeps your current powers and towers.
+
 ### Sandbox
 
 Append `?debug` to the page URL and expand the FPS readout. Reset selects a wave and numeric seed. +∞ grants 999,999 scrap, Spawn adds 100 enemies, God toggles invulnerability. Use Start Wave to run the simulation. Sandbox runs bypass normal save and best-wave writes. Preferences are shared.
@@ -43,6 +59,9 @@ Append `?debug` to the page URL and expand the FPS readout. Reset selects a wave
 - `src/data.ts` holds weapon and enemy templates, card names and wave curves. Game.fire selects targets through a 100-unit spatial grid. Game.impact resolves damage, chill, freeze, stun and gravity marks. Splash uses nearby cells and avoids recursive reactions. Additional effects can hook into impact and blast. Enemies pass through each other. Cells are refreshed each tick.
 - `src/main.ts` handles Phaser lifecycle, DOM menus, touch input, autosave every five seconds and on transitions, and local preferences. `src/joystick.ts` captures a single pointer, distinguishes taps from steering and resets movement when the gesture ends. `src/render.ts` paints the camera, HUD map and bounded effects on Phaser's canvas. Below 42 estimated FPS it lowers ground resolution and skips decorative particles and some glows. `src/art.ts` generates original pixel artwork. Web Audio synthesizes short effects. No music is bundled.
 - Phaser uses the MIT license. Fontsource packages provide Press Start 2P and Chakra Petch under the SIL Open Font License. Vite embeds notices in the output HTML.
+
+- `src/forge.ts` keeps ranks, queued casts, cooldowns, helpers and orbiters in the run save. Transient helpers are capped at 128 and cleared between waves. `src/menagerie.ts` schedules substitutions and special enemy turns. Saves made before 0.5 receive starter powers and start their kill and elapsed counters on load.
+- `src/forgeArt.ts` generates eight-frame pixel sprites. `src/arcaneForge.ts` adapts the Dungeon Deck Arcane Forge study to typed canvas drawing with sampled charge, orbit, burst and aftermath effects. `src/workshop.ts` presents powers, links and the bestiary.
 
 ## Balance reference
 
@@ -56,6 +75,9 @@ Values below are starting parameters. Range and movement use world units. Fire i
 | Rocket |95|60|1.85|345|Homing, 66 radius, one missile per tier|
 | Frost |55|10|1.30|200|Two seconds of chill, 22% freeze chance per tier|
 | Gravity |75|15|1.80|225|Pull 32 per tier toward impact|
+| Granny Lodge |70|22|3.60|310|Repeated rolling pin hits, twins, area stun|
+| Hive |65|12|2.60|325|Three, five or seven homing bees|
+| Bell |90|30|3.50|200|Repel, stun, double toll|
 | Defender |–|19|0.35|238|Card-based growth|
 
 Start with 135 scrap. Each standing tower adds 5 to new build prices. Upgrades cost ceil(base × 0.85 × current tier). Each tier adds 65% base damage. Tier 3 multiplies rate by 1.45. Selling returns 70% rounded down. Minimum spacing is 58 between towers and 70 from center.
@@ -70,26 +92,30 @@ Start with 135 scrap. Each standing tower adds 5 to new build prices. Upgrades c
 | Armoured |56|44|6|45% bolt and arrow resistance|
 | Support |44|40|4|Heals 15% within 115|
 | Colossus |1450|27|28|Summons three runners, charges and marks the defender for 32 damage after 1.6 s|
+| Jelly Jester |26|45|4|Splits into two half-health minions|
+| Coin Maw |52|34|7|Lunges and drops extra scrap|
+| Bloodwing |27|62|4|Dives at the player and heals on a bite|
+| Drum Ogre |84|35|8|Pushes nearby troops forward|
 
-Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n² + max(0, 32 − 3n)) enemies over roughly 36 + min(24, 1.5n) seconds, plus cleanup. HP multiplier is 1 + 0.09(n−1) + 0.015(n−1)². Contact damage rises 4.5% of base per wave. Elites from wave 4 have double health and damage. Every tenth wave includes a boss. Normal drop probability tapers toward 155 drops per wave. Clearing grants 40 + 2n scrap. Advancing repairs 45 keep HP and heals 22 player HP. XP needed is 6 + 4 × level.
+Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n² + max(0, 32 − 3n)) enemies over roughly 36 + min(24, 1.5n) seconds, plus cleanup. HP multiplier is 1 + 0.09(n−1) + 0.015(n−1)². Contact damage rises 4.5% of base per wave. Elites from wave 4 have double health and damage. Every fifth wave includes a boss. Normal drop probability tapers toward 155 drops per wave. Clearing grants 40 + 2n scrap. Advancing repairs 45 keep HP and heals 22 player HP. XP needed is 6 + 4 × level.
 
 ## Verification and limitations
 
-26 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Two seeded, unassisted simulations cleared wave 20 with different openings (Arrow/Frost and Bomb/Tesla), a circular patrol and first-card picks. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Nine Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+37 Vitest checks passed, including projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Ten Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile Forge run checks crafting, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
 ### Performance
 
-Linux cloud VM, AMD EPYC 9V74, 5 visible logical CPUs, Node 24.22.3. Observed milliseconds per simulation tick, seed 777, wave 15, 12 towers, invulnerable defender, level prompts suppressed. Replenish before each tick, discard 60 warmup ticks, measure 300. Timings exclude replenishment, draw calls, browser UI and storage.
+Linux cloud VM, AMD EPYC 9V74, 5 visible logical CPUs, Node 24.22.3. Observed milliseconds per simulation tick, seed 777, wave 15, 12 original towers, starter Forge powers, invulnerable defender, level prompts suppressed. Replenish before each tick, discard 60 warmup ticks, measure 300. Timings exclude replenishment, draw calls, browser UI and storage.
 
 | Simultaneous enemies | Median ms | p95 ms |
 |---:|---:|---:|
-|100|0.063|0.793|
-|500|0.119|1.175|
-|1,000|0.203|1.262|
-|2,000|0.373|1.499|
-|5,000|1.430|5.092|
+|100|0.085|0.422|
+|500|0.138|0.647|
+|1,000|0.253|1.786|
+|2,000|0.428|1.819|
+|5,000|1.588|6.668|
 
-These results establish no physical Android FPS claim. Closely packed enemies may overlap. Dense support and area queries can spike. Upgrades are linear with named tier effects. Tower inspection shows base intervals before bonuses. Save data is local to the browser origin with one slot and no schema migration. Managed browsers may block file URLs. Very small landscape layouts have limited placement space.
+Physical Android frame rates remain unmeasured. Closely packed enemies may overlap. Dense support and area queries can spike. Upgrades are linear with named tier effects. Tower inspection shows base intervals before bonuses. Save data is local to the browser origin with one slot and no schema migration. Managed browsers may block file URLs. Very small landscape layouts have limited placement space.
 
 ## Roadmap
 
@@ -121,4 +147,4 @@ The wizard now winds up during the existing cooldown. His blade extends or staff
 - `src/art.ts` shares the grip and staff positions between poses and effects. `src/motion.ts` blends each projectile's painted origin towards the target's body as the simulated shot travels. Shots already in flight on load use a neutral height until impact.
 - `src/combatArt.ts` draws sword crescents, charging orbits, bolt trails and branching electrical links. `src/crystal.ts` caches 16 frames of a rotating, layered gem for the keep and XP drops.
 - `src/impacts.ts` draws each burst from its age and target ID. Visual sampling never consumes gameplay random numbers. The renderer keeps up to 48 recent contacts, with detailed effects on up to 16 visible hits at once or four at low frame rates. Switching off Full particles gives short contact glints. The system reduced-motion preference also suppresses camera shake, enemy recoil, crystal rotation and large blade sweeps.
-- The optional **Impact Lab** uses the same seven weapon effects and three combination effects as combat. Visit `/tools/` in the development server or open the separate lab build. Choose a seed and compare the effects at the same point on the timeline. Drag to pause, use the arrow keys for 1 ms steps or play at 0.1× to 1× speed. The lab has no access to run state and writes no saves.
+- The optional **Impact Lab** includes the seven original weapon impacts, three combinations and ten new Forge effect previews. Some powers share an elemental effect family. Visit `/tools/` in the development server or open the separate lab build. Choose a seed and compare the effects at the same point on the timeline. Drag to pause, use the arrow keys for 1 ms steps or play at 0.1× to 1× speed. The lab has no access to run state and writes no saves.

@@ -1,10 +1,12 @@
+import { icons, workshop, animateRelic, guide, summary } from "./workshop";
+import { bossName, towerIds, chapter, chapters } from "./data";
 import Phaser from "phaser";
 import "./style.css";
+import "./forge.css";
 import { Game, Point, Tower, dist, startPoint } from "./game";
 import { weapons, upgrades } from "./data";
 import { Joystick } from "./joystick";
 import {
-  art,
   bindWizard,
   camera,
   effect,
@@ -30,6 +32,7 @@ function save() {
   if (!game || debug) return;
   if (game.phase === "dead") localStorage.removeItem("run");
   else localStorage.run = game.save();
+  if (game.phase === "won") localStorage.crown = "1";
   localStorage.best = Math.max(game.n, Number(localStorage.best || 0));
 }
 function clear() {
@@ -41,16 +44,17 @@ function menu() {
   paused = false;
   clear();
   main.innerHTML =
-    '<section class="menu"><h1>SWARMFALL</h1><div class="tag">BUILD. UPGRADE. ANNIHILATE.</div><button class="gold" id="play">PLAY</button>' +
+    '<section class="menu"><h1>SWARMFALL</h1><div class="tag">◆ &nbsp; ARCANE FORGE &nbsp; ◆</div><button class="gold" id="play">PLAY</button>' +
     (localStorage.run && !debug
       ? '<button id="continue">CONTINUE</button>'
       : "") +
-    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.4 &nbsp; / &nbsp; ' +
+    (localStorage.crown ? '<button id="nightmare">NIGHTMARE</button>' : "") +
+    '<button id="help">HOW TO PLAY</button><button id="settings">SETTINGS</button></section><div class="version">V.0.5 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : localStorage.best
         ? "BEST WAVE " + localStorage.best
-        : "PLAYABLE FOUNDATION") +
+        : "20 WAVES") +
     "</div>";
 }
 function panel(title: string, html: string) {
@@ -61,6 +65,15 @@ function panel(title: string, html: string) {
     "</h2>" +
     html +
     "</div></section>";
+}
+let selection = 11;
+function openForge(g: Game, k: number, flash = false) {
+  if (g.phase !== "prep" || !Object.hasOwn(g.forge.ranks, k - 10)) return;
+  joy.reset();
+  paused = true;
+  selection = k;
+  main.innerHTML = workshop(g, k);
+  animateRelic(k, g.forge.ranks[k - 10], flash);
 }
 function options() {
   panel(
@@ -119,6 +132,7 @@ function pause() {
 }
 function begin(g: Game, teach = false) {
   game = g;
+  selection = 11;
   g.fx = effect;
   bindWizard(g);
   tutorial = teach ? 1 : 0;
@@ -134,18 +148,29 @@ function screen() {
   if (g.phase === "choose") {
     panel(
       g.finished ? "Wave " + g.n + " clear" : "Level " + g.level,
-      g.cards
-        .map(
-          ({ i, tier }, j) =>
-            '<button class="card" id="pick' +
-            j +
-            '">' +
-            upgrades[i] +
-            "<b>" +
-            ["", "Common", "Rare ×2", "Legendary ×3"][tier] +
-            "</b></button>",
-        )
-        .join(""),
+      (g.finished
+        ? '<p class="reward">' +
+          (g.n === 20
+            ? "The Rift King has fallen. Choose your final gift."
+            : chapters[chapter(g.n + 1)] +
+              " · " +
+              (g.forge.ranks.every((l) => l === 3)
+                ? "+50 scrap"
+                : "+1 Forge ember")) +
+          "</p>"
+        : "") +
+        g.cards
+          .map(
+            ({ i, tier }, j) =>
+              '<button class="card" id="pick' +
+              j +
+              '">' +
+              upgrades[i] +
+              "<b>" +
+              ["", "Common", "Rare ×2", "Legendary ×3"][tier] +
+              "</b></button>",
+          )
+          .join(""),
     );
     return;
   }
@@ -156,9 +181,10 @@ function screen() {
         : g.hp <= 0
           ? "Defender fallen"
           : "Stronghold lost",
-      "<p>Wave " +
-        g.n +
-        "</p>" +
+      summary(g) +
+        (g.phase === "won" && !g.nightmare
+          ? "<p>Nightmare unlocked on the title screen.</p>"
+          : "") +
         (g.phase === "won"
           ? '<button id="endless" class="gold">Endless mode</button>'
           : "") +
@@ -169,22 +195,18 @@ function screen() {
   main.innerHTML =
     '<div class="hud"><canvas width="32" height="32" id="portrait" aria-label="Defender"></canvas><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick" aria-hidden="true"><i></i></div>' +
     (g.phase === "prep"
-      ? '<div class="info"></div><button class="gold" id="start">Start Wave</button><div class="dock">' +
-        weapons
-          .slice(0, 6)
-          .map(
-            (w, k) =>
-              '<button id="tower' +
-              k +
-              '" class="' +
-              (kind === k ? "active" : "") +
-              '"><img src="' +
-              art[k].toDataURL() +
-              '">' +
-              w.name +
-              " <b>" +
-              g.price(k) +
-              "</b></button>",
+      ? `<div class="info"></div><button class="gold" id="start">Start Wave ${g.n}<small>${bossName(g.n) || (g.n > 20 ? "Endless" : chapters[chapter(g.n)])}</small></button><div class="dock">
+        ${towerIds.map((k) => `<button id="tower${k}" class="${kind === k ? "active" : ""}"><img alt="" src="${icons[k]}">${weapons[k].name} <b>${g.price(k)}</b></button>`).join("")}
+        <button id="forge" class="${g.forge.embers ? "ready" : ""}" aria-label="Arcane Forge, ${g.forge.embers} embers"><img alt="" src="${icons[22]}">Forge <b>◆${g.forge.embers}</b></button></div>`
+      : "") +
+    (g.phase === "fight"
+      ? '<div class="belt" aria-label="Spell cooldowns">' +
+        g.forge.ranks
+          .slice(0, 4)
+          .map((rank, i) =>
+            rank
+              ? `<div><img src="${icons[i + 10]}" alt="${weapons[i + 10].name}"><span id="cd${i}"></span></div>`
+              : "",
           )
           .join("") +
         "</div>"
@@ -218,7 +240,7 @@ function info() {
   el("start").hidden = !!w;
   box.innerHTML = w
     ? "<b>" +
-      w.name +
+      ((t?.k ?? kind) === 7 ? "Granny Lodge" : w.name) +
       (t ? " Lv " + t.l : " · " + g.price(kind) + " scrap") +
       "</b> · " +
       Math.round(w.d * (1 + 0.65 * ((t?.l ?? 1) - 1))) +
@@ -272,21 +294,31 @@ function hud() {
   put("base", bar("Keep", g.keep, 500));
   put(
     "wave",
-    "Wave " +
+    (g.nightmare ? "Night " : "Wave ") +
       g.n +
       "<br>" +
       (g.phase === "prep" ? "Prepare" : g.left + g.mobs.length + " left"),
   );
   put("xp", bar("Lv " + g.level + " ·", g.xp, g.need));
   put("scrap", "Scrap<br>" + g.cash);
-  const boss = g.mobs.find((m) => m.k === 5);
+  if (g.phase === "fight")
+    for (let i = 0; i < 4; i++) {
+      if (g.forge.ranks[i])
+        put(
+          "cd" + i,
+          g.forge.cooldowns[i] <= 0
+            ? "◆"
+            : String(Math.ceil(g.forge.cooldowns[i])),
+        );
+    }
+  const boss = g.mobs.find((m) => m.k === 5 || m.champion);
   if (tutorial === 1 && dist(g.hero, startPoint) > 25) tutorial = 2;
   if (tutorial === 4 && g.shots.length) tutorial = 5;
   if (tutorial === 5 && (g.xp || g.level > 1)) tutorial = 0;
   put(
     "tip",
     boss
-      ? bar("Colossus", boss.hp, boss.max)
+      ? bar(bossName(g.n) || "Colossus", boss.hp, boss.max)
       : [
           "",
           settings.floatingStick
@@ -309,18 +341,43 @@ main.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
   unlock();
-  if (id === "play" || id === "restart" || id === "learn")
-    return begin(new Game(), id === "learn");
+  if (
+    id === "play" ||
+    id === "restart" ||
+    id === "learn" ||
+    id === "nightmare"
+  ) {
+    const next = new Game();
+    next.nightmare =
+      id === "nightmare" || (id === "restart" && !!game?.nightmare);
+    return begin(next, id === "learn");
+  }
   if (id === "continue") return begin(Game.load(localStorage.run));
   if (id === "settings") return options();
   if (id === "menu") return menu();
   if (id === "back") return game ? pause() : menu();
+  if (id === "guide") return panel("Bestiary", guide());
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP and gold for scrap. Try Frost with Bomb or Tesla, and Gravity with Rocket.</p><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. You cast spells at range and swing your sword up close.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Your sheep and orbiting blades start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
+  if (id === "forge")
+    return openForge(
+      g,
+      g.forge.ranks[selection - 10] === 3
+        ? Math.max(10, 10 + g.forge.ranks.findIndex((l) => l < 3))
+        : selection,
+    );
+  if (id.startsWith("power")) return openForge(g, Number(id.slice(5)));
+  if (id === "temper") {
+    if (g.temper(selection)) {
+      save();
+      openForge(g, selection, true);
+    }
+    return;
+  }
   if (id === "pause") return pause();
   if (id === "resume") paused = false;
   if (id === "endless") g.next();
