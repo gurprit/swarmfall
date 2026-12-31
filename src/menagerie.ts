@@ -67,8 +67,7 @@ function advance(m: Mob, step: number) {
 
 // Only a special movement or attack consumes a turn. Cooldowns pause naturally
 // when the game skips a frozen or stunned enemy's turn.
-export function enemyTurn(g: Game, m: Mob, dt: number): boolean {
-  const h = g.hero;
+export function enemyTurn(g: Game, m: Mob, dt: number, h = g.hero): boolean {
   if (m.k === 5 && g.n >= 20 && m.cd <= 0) {
     // Flank the keep on both sides, clear of the wizard's current position.
     const angle = Math.atan2(m.y, m.x);
@@ -105,7 +104,7 @@ export function enemyTurn(g: Game, m: Mob, dt: number): boolean {
     }
     if (distance <= 23) {
       if (!g.god) {
-        g.hp -= (m.elite ? 6 : 3) * (1 + g.n * 0.045);
+        g.hurt((m.elite ? 6 : 3) * (1 + g.n * 0.045));
         m.hp = Math.min(m.max, m.hp + m.max * 0.35);
         g.fx(m, m, 3, 29, "Bite");
       }

@@ -154,10 +154,19 @@ export class Game {
       this.fx(t, t, t.k, 54, "Lv " + t.l);
     }
   }
+  hurt(amount: number, _blast = false) {
+    this.hp -= amount;
+  }
+  protected plan() {
+    return wave(this.n);
+  }
+  protected defender(_p: Point) {
+    return this.hero;
+  }
   start() {
     if (this.phase === "prep") {
       this.drops.length = 0;
-      this.left = wave(this.n).count;
+      this.left = this.plan().count;
       this.timer = 0;
       this.phase = "fight";
     }
@@ -166,7 +175,7 @@ export class Game {
     const a = this.rng() * Math.PI * 2,
       hp =
         foes[k].hp *
-        wave(this.n).health *
+        this.plan().health *
         (elite ? 2 : 1) *
         (this.nightmare ? 1.65 : 1);
     const m = Object.assign(
@@ -339,24 +348,26 @@ export class Game {
     this.hp = Math.min(100, this.hp + 22);
     this.keep = Math.min(500, this.keep + 45);
   }
+  protected bonusForge(_collector: Tower) {
+    return this.forge;
+  }
   collect(dt: number) {
     for (let i = this.drops.length - 1; i >= 0; i--) {
-      const p = this.drops[i];
+      const p = this.drops[i],
+        collector = this.defender(p);
       if (
         p.pullTime === undefined &&
-        dist(this.hero, p) > 145 + this.stats[4] * 40
+        dist(collector, p) > 145 + this.stats[4] * 40
       )
         continue;
       p.pullTime = (p.pullTime ?? 0) + dt;
-      move(p, this.hero, dt * Math.min(900, 170 + 1550 * p.pullTime));
-      if (dist(this.hero, p) > 12) continue;
+      move(p, collector, dt * Math.min(900, 170 + 1550 * p.pullTime));
+      if (dist(collector, p) > 12) continue;
       this.drops.splice(i, 1);
       if (p.k >= 10 && p.k <= 13) {
-        this.forge.bonus[p.k - 10] = Math.min(
-          3,
-          this.forge.bonus[p.k - 10] + 1,
-        );
-        this.fx(this.hero, this.hero, p.k, 44, weapons[p.k].name + "!");
+        const { bonus } = this.bonusForge(collector);
+        bonus[p.k - 10] = Math.min(3, bonus[p.k - 10] + 1);
+        this.fx(collector, collector, p.k, 44, weapons[p.k].name + "!");
         continue;
       }
       if (p.k === 0) this.xp++;
@@ -364,7 +375,7 @@ export class Game {
       if (p.k === 2) this.hp = Math.min(100, this.hp + 20);
       if (p.k === 3) this.power = 10;
       if (p.k === 4) this.speed = 10;
-      if (p.k === 5) this.blast(this.hero, 380, 250, 2, "Nova");
+      if (p.k === 5) this.blast(collector, 380, 250, 2, "Nova");
       this.fx(
         p,
         p,
@@ -374,14 +385,21 @@ export class Game {
       );
     }
   }
-  tick(dt: number, x = 0, y = 0) {
-    if (this.phase !== "prep" && this.phase !== "fight") return;
+  protected moveHero(dt: number, x: number, y: number) {
     const h = this.hero,
       f =
         (dt * 185 * (1 + 0.15 * this.stats[3]) * (this.speed > 0 ? 1.6 : 1)) /
         Math.max(1, Math.hypot(x, y));
     h.x = clamp(h.x + x * f);
     h.y = clamp(h.y + y * f);
+  }
+  protected defend(dt: number) {
+    this.fire(this.hero, dt);
+    forgeTick(this, dt);
+  }
+  tick(dt: number, x = 0, y = 0) {
+    if (this.phase !== "prep" && this.phase !== "fight") return;
+    this.moveHero(dt, x, y);
     this.collect(dt);
     if (this.phase === "prep") {
       forgeTick(this, dt);
@@ -390,7 +408,7 @@ export class Game {
     this.elapsed += dt;
     this.speed -= dt;
     this.power -= dt;
-    const w = wave(this.n);
+    const w = this.plan();
     this.timer -= dt;
     while (this.left && this.timer <= 0) {
       const spawned = w.count - this.left + 1;
@@ -411,7 +429,7 @@ export class Game {
         m.champion = true;
         m.elite = false;
         m.max = m.hp =
-          foes[m.k].hp * wave(this.n).health * 11 * (this.nightmare ? 1.65 : 1);
+          foes[m.k].hp * this.plan().health * 11 * (this.nightmare ? 1.65 : 1);
       }
       this.left--;
       if (spawned <= w.opening) {
@@ -419,7 +437,7 @@ export class Game {
         const scale = (335 + 25 * (spawned % 3)) / 720;
         m.x *= scale;
         m.y *= scale;
-        if (dist(m, h) < 180) {
+        if (dist(m, this.defender(m)) < 180) {
           m.x *= -1;
           m.y *= -1;
         }
@@ -428,8 +446,7 @@ export class Game {
         this.timer += (w.pack * w.duration) / (w.count - w.opening);
     }
     this.grid.rebuild(this.mobs);
-    this.fire(h, dt);
-    forgeTick(this, dt);
+    this.defend(dt);
     for (const t of this.towers) {
       if (t.k >= 7) forgeTower(this, t, dt);
       else this.fire(t, dt);
@@ -505,7 +522,8 @@ export class Game {
       m.pull -= dt;
       if (m.ice > 0 || m.stun > 0) continue;
       m.cd -= dt;
-      if (m.k >= 5 && enemyTurn(this, m, dt)) continue;
+      const h = this.defender(m);
+      if (m.k >= 5 && enemyTurn(this, m, dt, h)) continue;
       if (m.k === 4 && m.cd <= 0) {
         this.grid.visit(
           m,
@@ -538,12 +556,12 @@ export class Game {
       else if (!this.god) {
         const damage = b.p * dt * (1 + this.n * 0.045) * (m.elite ? 2 : 1);
         if (goal === home) this.keep -= damage;
-        else this.hp -= damage;
+        else this.hurt(damage);
       }
     }
     if (this.warning && (this.warning.time -= dt) <= 0) {
       const p = this.warning;
-      if (!this.god && dist(p, h) < 95) this.hp -= 32;
+      if (!this.god && dist(p, this.defender(p)) < 95) this.hurt(32, true);
       this.fx(p, p, 3, 95, "Rupture");
       this.warning = undefined;
     }
