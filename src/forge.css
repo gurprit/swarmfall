@@ -1,8 +1,8 @@
-/* All nine towers and the Forge remain one tap away. */
+/* All eleven towers and the Forge remain one tap away. */
 .dock {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  width: min(97%, 880px);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  width: min(98%, 990px);
   max-width: none;
   gap: 4px;
   left: 50%;
@@ -15,13 +15,17 @@
   min-width: 0;
   padding: 1px 0 4px;
   font-size: clamp(11px, 1.36vw, 14px);
-  white-space: normal;
+  white-space: nowrap;
+  overflow: hidden;
   line-height: 1.05;
 }
 .dock button b {
   display: block;
 }
-.dock img {
+.dock :is(img, canvas) {
+  display: block;
+  margin: auto;
+  pointer-events: none;
   width: 37px;
 }
 #forge {
@@ -66,7 +70,7 @@
     padding: 2px;
     width: min(99%, 820px);
   }
-  .dock img {
+  .dock :is(img, canvas) {
     width: 25px;
   }
   .dock button {
@@ -84,36 +88,33 @@
     transform: translateX(-50%);
   }
 }
-@media (max-width: 570px) and (min-height: 531px) {
+@media (max-width: 700px) and (min-height: 531px) {
   .dock {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 3px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
     bottom: 4px;
     padding: 3px;
   }
-  .dock img {
-    width: 31px;
+  .dock :is(img, canvas) {
+    width: 32px;
   }
   .dock button {
-    font-size: 12px;
-  }
-  .dock button b {
-    display: inline;
+    font-size: clamp(10px, 3vw, 12px);
   }
   #start,
   .info {
-    bottom: 160px;
+    bottom: 165px;
   }
 }
 @media (max-width: 529px) and (max-height: 530px) {
   .dock {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .dock img {
+  .dock :is(img, canvas) {
     width: 21px;
   }
   .dock button b {
-    display: inline;
+    display: block;
   }
   #start,
   .info {
@@ -413,6 +414,9 @@ i.lit {
 }
 .belt img {
   display: block;
+  display: block;
+  margin: auto;
+  pointer-events: none;
   width: 37px;
 }
 .belt span {
@@ -449,15 +453,15 @@ i.lit {
   }
 }
 @media (max-width: 365px) and (min-height: 531px) {
-  .dock img {
-    width: 27px;
+  .dock :is(img, canvas) {
+    width: 26px;
   }
-  .dock button b {
-    display: block;
+  .dock button {
+    font-size: 10px;
   }
   #start,
   .info {
-    bottom: 152px;
+    bottom: 142px;
   }
 }
 @media (max-height: 410px) {
@@ -495,5 +499,109 @@ i.lit {
   }
   .relic {
     padding: 4px 7px;
+  }
+}
+.dock button b {
+  color: #ffd478;
+  font-size: 0.97em;
+}
+.info {
+  border-color: var(--tint);
+  padding: 7px 10px 9px;
+  font-size: 14px;
+  line-height: 1.22;
+}
+.tower-readout,
+.tower-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tower-readout {
+  text-align: left;
+  gap: 12px;
+}
+.tower-readout canvas {
+  width: 60px;
+  pointer-events: none;
+  background: radial-gradient(#68548266, transparent 71%);
+}
+.tower-readout strong {
+  color: var(--tint);
+  font-size: 16px;
+}
+.tower-readout b,
+.tower-readout small {
+  font-size: 12px;
+  color: #ddcde9;
+}
+.next-rank {
+  border-top: 1px solid #514261;
+  margin: 3px 0 6px;
+  padding-top: 4px;
+  font-size: 13px;
+  color: #ffdb90;
+}
+.tower-actions button {
+  margin: 0;
+  padding: 6px 9px;
+  min-height: 34px;
+  font-size: 14px;
+}
+.tower-actions button:disabled {
+  background: #34283d;
+  color: #b9a5b7;
+  border-color: #66566d;
+}
+@media (max-height: 530px) {
+  .dock button {
+    font-size: clamp(10px, 1.7vw, 12px);
+  }
+  .info {
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+  .tower-readout canvas {
+    width: 46px;
+  }
+  .tower-readout strong {
+    font-size: 14px;
+  }
+  .next-rank {
+    margin: 1px 0 4px;
+    padding-top: 2px;
+    font-size: 12px;
+  }
+  .tower-actions button {
+    min-height: 29px;
+    padding: 3px 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 590px) {
+  main[data-stick] .info {
+    max-width: 96vw;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 530px) and (max-height: 530px) {
+  main[data-stick] .info {
+    left: auto;
+    right: 5px;
+    transform: none;
+  }
+  main[data-stick="right"] .info {
+    left: 5px;
+    right: auto;
+  }
+}
+@media (max-width: 529px) and (max-height: 530px) {
+  #start,
+  .info {
+    bottom: 123px;
   }
 }

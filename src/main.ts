@@ -1,3 +1,4 @@
+import { TowerRange } from "./towerRange";
 import { Session } from "./multiplayer";
 import { RaidView } from "./raidFrame";
 import { colors, rate } from "./raid";
@@ -8,10 +9,11 @@ import Phaser from "phaser";
 import "./style.css";
 import "./forge.css";
 import { Game, Point, Tower, dist, startPoint } from "./game";
-import { weapons, upgrades } from "./data";
+import { weapons, upgrades, maxTier, towerDamage, towerDelay } from "./data";
 import { Joystick } from "./joystick";
 import {
   bindWizard,
+  towerFrame,
   camera,
   effect,
   render,
@@ -34,7 +36,7 @@ let game: Game | null = null,
 const keys = new Set<string>();
 const joy = new Joystick();
 function save() {
-  if (!game || debug || session) return;
+  if (!game || debug || session || game instanceof TowerRange) return;
   if (game.phase === "dead") write("run");
   else write("run", game.save());
   if (game.phase === "won") write("crown", "1");
@@ -61,7 +63,7 @@ function menu() {
     (temporary
       ? "<small>Progress lasts until you close this page.</small>"
       : "") +
-    '</section><div class="version">V.0.7 &nbsp; / &nbsp; ' +
+    '</section><div class="version">V.0.8 &nbsp; / &nbsp; ' +
     (debug
       ? "SANDBOX"
       : read("best")
@@ -170,7 +172,11 @@ function pause() {
   panel(
     "Paused",
     '<button id="resume" class="gold">Resume</button><button id="settings">Settings</button><button id="restart">Restart</button><button id="menu">' +
-      (temporary ? "Title" : "Save & quit") +
+      (game instanceof TowerRange
+        ? "Leave range"
+        : temporary
+          ? "Title"
+          : "Save & quit") +
       "</button>",
   );
 }
@@ -226,7 +232,7 @@ function screen() {
           ? "Defender fallen"
           : "Stronghold lost",
       summary(g) +
-        (g.phase === "won" && !g.nightmare
+        (g.phase === "won" && !g.nightmare && !(g instanceof TowerRange)
           ? "<p>Nightmare unlocked on the title screen.</p>"
           : "") +
         (g.phase === "won"
@@ -240,7 +246,7 @@ function screen() {
     '<div class="hud"><canvas width="32" height="32" id="portrait" aria-label="Defender"></canvas><div id="hp"></div><div id="base"></div><div id="wave"></div><div id="scrap"></div><div id="xp"></div><button id="pause" aria-label="Pause"></button></div><div id="tip"></div><div id="stick" aria-hidden="true"><i></i></div>' +
     (g.phase === "prep"
       ? `<div class="info"></div><button class="gold" id="start">Start Wave ${g.n}<small>${bossName(g.n) || (g.n > 20 ? "Endless" : chapters[chapter(g.n)])}</small></button><div class="dock">
-        ${towerIds.map((k) => `<button id="tower${k}" class="${kind === k ? "active" : ""}"><img alt="" src="${icons[k]}">${weapons[k].name} <b>${g.price(k)}</b></button>`).join("")}
+        ${towerIds.map((k) => `<button id="tower${k}" class="${kind === k ? "active" : ""}"><canvas aria-hidden="true" width="48" height="48"></canvas>${weapons[k].name} <b>${g.price(k)}</b></button>`).join("")}
         <button id="forge" class="${g.forge.embers ? "ready" : ""}" aria-label="Arcane Forge, ${g.forge.embers} embers"><img alt="" src="${icons[22]}">Forge <b>◆${g.forge.embers}</b></button></div>`
       : "") +
     (g.phase === "fight"
@@ -276,50 +282,81 @@ function screen() {
     el("pause").setAttribute("aria-label", "Battle menu");
     el("pause").classList.add("battleMenu");
   }
+  if (g.phase === "prep") {
+    const dock = main.querySelector(".dock")!;
+    const tiles = towerIds.map((k) =>
+      el("tower" + k)
+        .querySelector("canvas")!
+        .getContext("2d")!,
+    );
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function paintDock() {
+      if (!dock.isConnected) return;
+      const frame = still ? 0 : Math.floor(performance.now() / 140);
+      tiles.forEach((ctx, i) => {
+        ctx.clearRect(0, 0, 48, 48);
+        ctx.drawImage(towerFrame(towerIds[i], 1, frame), 0, 0);
+      });
+      if (!still) setTimeout(paintDock, 140);
+    }
+    paintDock();
+  }
   info();
   hud();
 }
 function info() {
   const g = game!,
-    box = document.querySelector(".info");
+    box = document.querySelector<HTMLElement>(".info");
   if (!box) return;
   const t = focus,
-    w = weapons[t?.k ?? kind];
+    k = t?.k ?? kind,
+    w = weapons[k];
   el("start").hidden = !!w;
-  box.innerHTML = w
-    ? "<b>" +
-      ((t?.k ?? kind) === 7 ? "Granny Lodge" : w.name) +
-      (t ? " Lv " + t.l : " · " + g.price(kind) + " scrap") +
-      "</b> · " +
-      Math.round(w.d * (1 + 0.65 * ((t?.l ?? 1) - 1))) +
-      " dmg · " +
-      w.time +
-      "s · " +
-      w.r +
-      " range<br>" +
-      w.path +
-      "<br>" +
-      (t
-        ? (t.l < 3
-            ? '<button id="up" ' +
-              (g.cash < g.cost(t) ? "disabled" : "") +
-              ">Upgrade " +
-              g.cost(t) +
-              "</button>"
-            : "") +
-          '<button id="sell">Sell ' +
-          Math.floor(t.paid * 0.7) +
-          "</button>"
-        : g.cash < g.price(kind)
-          ? "Need scrap"
-          : !ghost
-            ? "Tap terrain"
-            : !g.valid(ghost)
-              ? "Choose open ground"
-              : '<button class="gold" id="build">Build</button>') +
-      '<button id="cancel">Cancel</button>'
-    : "";
+  if (!w) {
+    box.innerHTML = "";
+    return;
+  }
+  const l = t?.l ?? 1;
+  const steps = w.path.split("|");
+  const price = g.price(k);
+  const title = k === 7 ? "Granny Lodge" : w.name;
+  const cost = t ? g.cost(t) : price;
+  const button = t
+    ? (l < maxTier
+        ? `<button class="gold" id="up" ${g.cash < cost ? "disabled" : ""}>Upgrade ${cost}</button>`
+        : "") + `<button id="sell">Sell ${Math.floor(t.paid * 0.7)}</button>`
+    : g.cash < price
+      ? `Need ${price - g.cash} scrap`
+      : !ghost
+        ? "Tap terrain"
+        : !g.valid(ghost)
+          ? "Choose open ground"
+          : '<button class="gold" id="build">Build</button>';
+  box.style.setProperty("--tint", w.color);
+  box.innerHTML = `<div class="tower-readout">
+    <canvas width="48" height="48" id="schematic" aria-hidden="true"></canvas>
+    <div><strong>${title}</strong> <b>${t ? "Lv " + l + " / " + maxTier : price + " scrap"}</b>
+    <div>${steps[l - 1]}</div>
+    <small>${Math.round(towerDamage(k, l, g.stats))} dmg · ${+towerDelay(k, l, g.stats).toFixed(2)}s · ${w.r} range</small></div>
+    </div>
+    <div class="next-rank">${l === maxTier ? "★ Fully upgraded" : "Next · " + steps[l]}</div>
+    <div class="tower-actions">${button}<button id="cancel">${t ? "Done" : "Cancel"}</button></div>`;
+  const canvas = el("schematic") as HTMLCanvasElement;
+  const ctx = canvas.getContext("2d")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function preview() {
+    if (!canvas.isConnected) return;
+    ctx.clearRect(0, 0, 48, 48);
+    ctx.drawImage(
+      towerFrame(k, l, still ? 0 : Math.floor(performance.now() / 100)),
+      0,
+      0,
+    );
+    if (!still) setTimeout(preview, 100);
+  }
+  preview();
 }
+
 function hud() {
   const g = game!;
   const bar = (s: string, v: number, max: number) =>
@@ -384,34 +421,36 @@ function hud() {
   if (tutorial === 5 && (g.xp || g.level > 1)) tutorial = 0;
   put(
     "tip",
-    raid && raid.status
-      ? [
-          "",
-          "Wave cleared · Next wave",
-          "Defeat · New battle",
-          "Victory! · New battle",
-        ][raid.status] +
+    g instanceof TowerRange && g.phase === "prep"
+      ? "Tower Range · No saves"
+      : raid && raid.status
+        ? [
+            "",
+            "Wave cleared · Next wave",
+            "Defeat · New battle",
+            "Victory! · New battle",
+          ][raid.status] +
           " in " +
           Math.ceil(raid.rest / 30)
-      : boss
-        ? bar(bossName(g.n) || "Colossus", boss.hp, boss.max)
-        : raid && raid.team.length === 1
-          ? "Field open · Friends can join now"
-          : [
-              "",
-              settings.floatingStick
-                ? "Drag on the field to move, or use WASD or arrow keys"
-                : "Move with the joystick, WASD or arrow keys",
-              "Select Arrow, tap open ground near the keep, then Build",
-              "Start Wave to defend the keep",
-              "Approach red dots to fire automatically",
-              "Walk over green gems for XP and gold for scrap",
-            ][tutorial] ||
-            (g.phase === "prep" && g.drops.length
-              ? "Collect loot before starting the next wave"
-              : g.power > 0
-                ? "Double damage "
-                : "") + (g.speed > 0 ? "Haste" : ""),
+        : boss
+          ? bar(bossName(g.n) || "Colossus", boss.hp, boss.max)
+          : raid && raid.team.length === 1
+            ? "Field open · Friends can join now"
+            : [
+                "",
+                settings.floatingStick
+                  ? "Drag on the field to move, or use WASD or arrow keys"
+                  : "Move with the joystick, WASD or arrow keys",
+                "Select Arrow, tap open ground near the keep, then Build",
+                "Start Wave to defend the keep",
+                "Approach red dots to fire automatically",
+                "Walk over green gems for XP and gold for scrap",
+              ][tutorial] ||
+              (g.phase === "prep" && g.drops.length
+                ? "Collect loot before starting the next wave"
+                : g.power > 0
+                  ? "Double damage "
+                  : "") + (g.speed > 0 ? "Haste" : ""),
   );
   if (debug && !session)
     put("fps", Math.round(fps) + " FPS · " + g.mobs.length + " mobs");
@@ -420,6 +459,8 @@ main.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
   unlock();
+  if (id === "range" || (id === "restart" && game instanceof TowerRange))
+    return begin(new TowerRange());
   if (id === "multiplayer") return multiplayer();
   if (
     id === "play" ||
@@ -440,7 +481,7 @@ main.onclick = (e) => {
   if (id === "help")
     return panel(
       "How to Play",
-      '<p>Protect the keep for 20 waves. Your wizard fires bolts and swings a sword up close. Fork Lightning automatically splits into nearby enemies. Level up to hit more targets.</p><p>Multiplayer puts up to eight wizards in one public battle. Dodge red circles to protect the shared ward. The first wizard hosts. Direct connections may reveal your IP address to the other end.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Sheep Bomb and orbiting Moon Motes start unlocked.</p><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
+      '<p>Protect the keep for 20 waves. Your wizard fires bolts and swings a sword up close. Fork Lightning automatically splits into nearby enemies. Level up to hit more targets.</p><p>Multiplayer puts up to eight wizards in one public battle. Dodge red circles to protect the shared ward. The first wizard hosts. Direct connections may reveal your IP address to the other end.</p><p>Touch the field to bring up the floating joystick. Drag to steer and lift to stop. You can also use WASD, arrow keys or a fixed joystick in Settings.</p><p>Tap a tower, then open ground. Confirm Build. Tap built towers between waves to upgrade or sell. Each tower has five levels. Try pulling enemies together with Gravity before Sunfall hits.</p><p>Collect mint gems for XP, coins for scrap and glowing spell icons for bonus casts. Open the Forge between waves to spend embers. Sheep Bomb and orbiting Moon Motes start unlocked.</p><button id="range">Tower Range · Try level 5</button><button id="guide">Bestiary</button><button id="learn" class="gold">Play tutorial</button><button id="back">Back</button>',
     );
   const g = game!;
   if (id === "forge")
@@ -471,7 +512,10 @@ main.onclick = (e) => {
     g.build(kind, ghost);
     if (tutorial) tutorial = 3;
   }
-  if (focus && (id === "up" || id === "sell")) g.change(focus, id === "sell");
+  if (focus && (id === "up" || id === "sell")) {
+    g.change(focus, id === "sell");
+    if (id === "up") return screen();
+  }
   if (debug) {
     if (id === "warp") {
       const a = new Game(+(el("seed") as HTMLInputElement).value);
@@ -483,14 +527,14 @@ main.onclick = (e) => {
     if (id === "spawn") for (let i = 0; i < 100; i++) g.spawn(i % 5);
   }
   clear();
-  if (id.startsWith("tower")) kind = +id.at(-1)!;
+  if (id.startsWith("tower")) kind = Number(id.slice(5));
   screen();
 };
 window.onpointerdown = (e) => {
   const canvas = e.target;
   if (
     !(canvas instanceof HTMLCanvasElement) ||
-    canvas.id === "portrait" ||
+    canvas.closest("main") ||
     !game ||
     paused ||
     (game.phase !== "prep" && game.phase !== "fight")
@@ -613,7 +657,9 @@ class Arena extends Phaser.Scene {
     );
   }
 }
-menu();
+if (new URLSearchParams(location.search).has("arsenal"))
+  begin(new TowerRange());
+else menu();
 new Phaser.Game({
   type: Phaser.CANVAS,
   parent: "world",

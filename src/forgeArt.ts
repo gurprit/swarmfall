@@ -20,7 +20,7 @@ const ink = "#100f23",
   green = "#118d83",
   mint = "#46f8cf";
 
-function tools(frame: number) {
+export function tools(frame: number) {
   const c = surface(48, 48),
     b = paint(c);
   const f = frame & 7,
@@ -107,7 +107,7 @@ function foundation({ b, bar }: Brush, level: number) {
 }
 
 // Dormer, little face in the doorway, rolling steam, then a row of shingles.
-function lodge(a: Brush, level: number) {
+export function lodge(a: Brush, level: number) {
   const { b, oval, sin, f, bar, star } = a;
   foundation(a, level);
   for (let k = 0; k < 3; k++) {
@@ -174,124 +174,11 @@ function lodge(a: Brush, level: number) {
       b(x - 1, 28, 3, 3, milk);
       if (sin() > 0) star(x, 29, 3, gold);
     }
-  if (level === 3) {
+  if (level >= 3) {
     bar(19, 6, 11, 3, amber, milk);
     for (const x of [20, 24, 28])
       bar(x - 1, x === 24 ? 2 : 4, 3, 4, gold, milk);
     star(25, 5, 2 + sin(), milk);
-  }
-}
-
-function hive(a: Brush, level: number) {
-  const { b, c, oval, sin, t, f, bar, gem } = a;
-  foundation(a, level);
-  for (const s of [-1, 1]) {
-    c.save();
-    c.translate(24, 0);
-    c.scale(s, 1);
-    for (let j = 0; j < 10; j++) {
-      const v = 27 - j + Math.floor(j * j * 0.053);
-      b(9 + j, v, 4, 8 - j * 0.6, ink);
-      b(10 + j, v + 1, 2, 5 - j * 0.4, green);
-      b(10 + j, v + 1, 2, 1, mint);
-    }
-    if (level > 1) {
-      for (let j = 0; j < 4; j++)
-        oval(
-          16 + Math.round(Math.sin(j * 1.57) * 3),
-          30 + Math.round(Math.cos(j * 1.57) * 3),
-          2,
-          2,
-          milk,
-        );
-      gem(16, 30, 2, bronze, amber);
-    }
-    c.restore();
-  }
-  for (let i = 0; i < 5; i++) {
-    const w = [6, 10, 13, 14, 12][i],
-      y = 10 + i * 5;
-    oval(24, y, w + 1, 5, ink);
-    oval(24, y, w, 4, bronze);
-    oval(23, y - 1, w - 1, 3, amber);
-    oval(21, y - 2, w - 4, 1, gold);
-    b(25 - w, y - 1, 4, 1, milk);
-    b(22 + w, y, 1, 2, "#f87029");
-  }
-  for (const [x, y] of [
-    [13, 24],
-    [33, 29],
-    [27, 16],
-  ]) {
-    const d = 3 + sin(x, 2);
-    b(x, y, 2, d, amber);
-    b(x, y, 1, d, gold);
-    oval(x, y + d, 1, 1, gold);
-  }
-  oval(24, 28, 6, 6, bronze);
-  oval(24, 28, 5, 5, ink);
-  b(19, 28, 11, 6, ink);
-  b(21, 28 + sin(), 2, 2, milk);
-  b(26, 28 + sin(), 2, 2, milk);
-  bar(18, 34, 13, 2, amber, milk);
-  if (level === 3) {
-    for (let i = 0; i < 3; i++) {
-      bar(17 + 6 * i, i === 1 ? 2 : 4, 3, 6, gold, milk);
-    }
-    bar(16, 8, 17, 3, amber, milk);
-    gem(24, 8, 2, green, mint);
-  }
-  for (let k = 0; k < 2; k++) {
-    const x = 24 + Math.round(19 * Math.cos(t + Math.PI * k)),
-      y = 15 + sin(Math.PI * k, 7);
-    oval(x, y, 3, 2, ink);
-    b(x - 2, y - 1, 2, 3, amber);
-    b(x + 1, y - 1, 1, 3, gold);
-    b(x - 2, y - 3 - (f % 2), 2, 2 + (f % 2), frost);
-    b(x + 1, y - 3, 2, 2, frost);
-  }
-}
-
-function bell(a: Brush, level: number) {
-  const { b, bar, oval, gem, sin, star } = a;
-  foundation(a, level);
-  for (const x of [8, 36]) {
-    bar(x, 10, 5, 24, umber, bronze);
-    b(x + 1, 12, 1, 20, bronze);
-    for (const y of [12, 30]) bar(x - 1, y, 7, 3, amber, gold);
-    if (level > 1) gem(x + 2, 21, 3, green, mint);
-  }
-  bar(5, 8, 39, 4, level === 3 ? bronze : slate, level === 3 ? gold : steel);
-  for (const x of [4, 39]) bar(x, 6, 6, 6, pine, mint);
-  const dx = sin(0, 3),
-    clapper = 24 + sin(1.4, 5);
-  bar(22, 12, 5, 6, bronze, amber);
-  oval(clapper, 31, 3, 3, ink);
-  oval(clapper, 31, 2, 2, amber);
-  b(clapper - 1, 31, 2, 1, milk);
-  // Swing by offsetting each row around the suspension point.
-  for (let i = 0; i < 14; i++) {
-    const w = [3, 5, 6, 7, 7, 7, 7, 7, 8, 8, 9, 10, 11, 11][i],
-      y = 15 + i,
-      x = 24 + Math.round((dx * i) / 13);
-    b(x - w - 1, y - 1, 2 * w + 3, 3, ink);
-    b(x - w, y, 2 * w + 1, 1, bronze);
-    b(x - w + 1, y, 2 * w - 2, 1, i === 9 ? bronze : amber);
-    b(x - w + 2, y, w, 1, gold);
-    b(x - w + 3, y, 2, 1, milk);
-    if (i === 3 || i === 11) b(x - w, y, 2 * w + 1, 1, gold);
-  }
-  bar(13 + dx, 28, 23, 3, bronze, gold);
-  b(15 + dx, 28, 6, 1, milk);
-  gem(24, 8, 3, wine, rose);
-  if (level === 3) {
-    for (let i = 0; i < 4; i++)
-      bar(21 - 3 * i, 2 + i * 2, 7 + 6 * i, 2, pine, mint);
-    gem(24, 6, 3, bronze, gold);
-  }
-  for (const x of [4, 44]) {
-    if (Math.abs(dx) >= 2) star(x, 16 + sin(), 2, gold);
-    if (level === 3) star(x, 25 - sin(), 2, mint);
   }
 }
 
@@ -455,12 +342,39 @@ function relic(a: Brush, k: number) {
     b(40, 27, 2, 2, milk);
     star(5, 24 + sin(0, 4), 4, amber);
   } else if (k === 18) {
-    for (const s of [-1, 1]) oval(23 + s * 6, 15 + sin(0, 4), 7, 8, frost);
-    oval(23, 26, 16, 10, ink);
-    oval(23, 26, 14, 8, gold);
-    for (const x of [13, 21]) b(x, 19, 4, 14, ink);
-    b(30, 22, 4, 5, ink);
-    b(30, 22, 2, 2, milk);
+    // A floating, horned cyclops with a wisp tail and a blinking violet eye.
+    const y = 23 + sin(0, 2);
+    for (let i = 0; i < 6; i++) {
+      const x = 6 + i * 3,
+        h = y + sin(i * 0.8, 4) + 5;
+      oval(x, h, i + 1, i + 1, ink);
+      oval(x, h, i, i, "#4ed747");
+    }
+    for (const x of [18, 33]) {
+      line(x, y - 6, x - 3, y - 15, 3, ink);
+      line(x, y - 6, x - 3, y - 15, 1, "#c4a5ff");
+    }
+    oval(26, y, 16, 14, ink);
+    oval(26, y, 14, 12, "#1e985b");
+    oval(26, y - 2, 13, 10, "#91ed36");
+    oval(22, y - 7, 7, 3, "#d9ff62");
+    for (const x of [18, 26, 34]) {
+      const h = 6 + sin(x, 3);
+      oval(x, y + 8 + h, 3, 3, ink);
+      b(x - 2, y + 7, 5, h + 3, "#61cd32");
+      b(x - 1, y + 7 + h, 2, 2, "#d9ff62");
+    }
+    const r = f === 5 ? 1 : 7;
+    oval(30, y - 1, 9, r + 2, ink);
+    oval(30, y - 1, 8, r, milk);
+    if (r > 1) {
+      gem(32, y - 1, 5, "#6a2da6", "#ba58fd");
+      oval(33, y - 1, 2, 4, ink);
+      b(31, y - 4, 3, 2, milk);
+    }
+    b(29, y + 8, 7, 1, ink);
+    b(30, y + 9, 2, 2, milk);
+    star(15, y - 4, 2, milk);
   } else if (k === 20) {
     oval(24, 20, 10, 8, ink);
     oval(24, 20, 7, 5, slate);
@@ -493,12 +407,9 @@ function relic(a: Brush, k: number) {
       );
   }
 }
-export function forgeSprite(k: number, frame: number, level = 1) {
+export function forgeSprite(k: number, frame: number) {
   const a = tools(frame);
-  if (k === 7) lodge(a, level);
-  else if (k === 8) hive(a, level);
-  else if (k === 9) bell(a, level);
-  else if (k === 10) sheep(a);
+  if (k === 10) sheep(a);
   else if (k === 11 || k === 17) granny(a, k === 11);
   else relic(a, k);
   return a.c.canvas;

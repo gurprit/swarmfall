@@ -14,7 +14,7 @@ const bonds = [
   "Aegis shields double the number of plasma vines.",
   "Aegis makes each mote chill enemies.",
   "Chill with Moon Motes. Double BFG vines.",
-  "Hive bees burst into flaming honey.",
+  "Gloop ghosts burst into dragon fire.",
 ];
 const powers = [10, 11, 12, 13, 14, 15, 16];
 export function workshop(g: Game, k: number) {

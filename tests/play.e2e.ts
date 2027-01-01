@@ -474,3 +474,50 @@ test("touch play and in-page continue work with storage blocked", async ({
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test("Tower Range lets a phone try both new dock slots without changing the campaign", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const run = new Game(932).save();
+  await page.addInitScript((saved) => (localStorage.run = saved), run);
+  await page.goto(url + "/?arsenal");
+  await expect(page.locator("#tip")).toContainText("Tower Range");
+  for (const [k, title] of [
+    [8, "Gloop"],
+    [9, "Sunfall"],
+    [17, "Ripper"],
+    [18, "Prism"],
+  ] as const) {
+    await page.tap("#tower" + k);
+    await expect(page.locator(".info")).toContainText(title);
+  }
+  await page.touchscreen.tap(103, 378);
+  await page.tap("#build");
+  const view = new Perspective();
+  view.follow(390, 844, 0, 176);
+  const world = view.unproject(103, 378)!;
+  const top = view.project(world.x, world.y, 30);
+  await page.touchscreen.tap(top.x, top.y);
+  for (let l = 2; l <= 5; l++) {
+    await page.tap("#up");
+    await expect(page.locator(".info")).toContainText("Lv " + l + " / 5");
+  }
+  await expect(page.locator("#up")).toHaveCount(0);
+  await page.tap("#cancel");
+  await page.tap("#start");
+  await page.waitForTimeout(2200);
+  await page.tap("#pause");
+  await page.tap("#menu");
+  expect(await page.evaluate(() => localStorage.run)).toBe(run);
+  await page.tap("#continue");
+  await expect(page.locator("#wave")).toContainText("Wave 1");
+  expect(errors).toEqual([]);
+  await page.close();
+});

@@ -1,7 +1,8 @@
 import { forgeSprite } from "../src/forgeArt";
 import { elements, draw } from "../src/arcaneForge";
 import { sprite, surface } from "../src/art";
-import { weapons } from "../src/data";
+import { towerSprite } from "../src/towerArt";
+import { towerIds, weapons } from "../src/data";
 import { drawImpact } from "../src/impacts";
 
 const names = [
@@ -94,7 +95,7 @@ for (let i = -9; i <= 9; i++)
     stage.fillRect(Math.round(80 + i * (8 + j * 0.45)), 55 + j, 1, 1);
 stage.fillStyle = "#0d1024";
 stage.fillRect(57, 67, 46, 3);
-stage.drawImage(sprite(9, 0, 1, false), 54, 21, 52, 52);
+stage.drawImage(sprite(9, 0, false), 54, 21, 52, 52);
 
 function paint() {
   const ms = Math.round(age);
@@ -144,7 +145,8 @@ names.forEach((name, i) => {
   const button = document.createElement("button");
   const icon = surface(32, 32);
   icon.imageSmoothingEnabled = false;
-  if (i < 7) icon.drawImage(sprite(i), 0, 0, 32, 32);
+  if (towerIds.includes(i)) icon.drawImage(towerSprite(i, 0, 1), 0, 0, 32, 32);
+  else if (i === 6) icon.drawImage(sprite(i), 0, 0, 32, 32);
   else if (i < weapons.length) icon.drawImage(forgeSprite(i, 0), 0, 0, 32, 32);
   else drawImpact(icon, 16, 16, 0.53, kinds[i], 0.14, 1, true, name);
   button.append(icon.canvas, name);

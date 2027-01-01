@@ -1,4 +1,3 @@
-import { weapons } from "./data";
 export function surface(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -150,13 +149,13 @@ const ink = "#100f23",
   slate = "#47536d",
   mint = "#27e5bf";
 const dyes = ["#f84e65", "#ff883d", "#d34564", "#b196e7", "#b2dc59", "#ff513c"];
-export function sprite(i: number, f = 0, level = 1, running = true) {
+export function sprite(i: number, f = 0, running = true) {
   if (i === 6) return defender(f, running);
   const c = surface(26, 26),
     b = paint(c),
     t = (f * Math.PI) / 4,
     lift = Math.round(Math.sin(t)),
-    color = i < 6 ? weapons[i].color : dyes[i - 7];
+    color = dyes[i - 7];
   function plate(
     x: number,
     y: number,
@@ -173,62 +172,6 @@ export function sprite(i: number, f = 0, level = 1, running = true) {
   }
   b(5, 21, 16, 2, "#060c1aa0");
   b(8, 23, 10, 1, "#060c1a70");
-  if (i < 6) {
-    plate(5, 18, 16, 4, slate, steel);
-    plate(7, 12, 12, 7, slate, steel);
-    for (let j = 0; j < 3; j++) b(9 + j * 3, 14, 2, 4, j < level ? color : ink);
-    for (const x of [5, 18]) {
-      plate(x, 15 - level, 3, 6 + level, level === 3 ? brass : steel);
-      if (level > 1) plate(x, 12 - level, 3, 3, color);
-    }
-    plate(5, 11, 16, 3, brass);
-    if (i === 0) {
-      for (let j = -7; j <= 7; j++) {
-        const y = 5 + Math.floor((j * j) / 10);
-        b(j + 12, y - 1, 3, 4, ink);
-        b(j + 13, y, 1, 2, color);
-        b(j + 13, 10, 1, 1, light);
-      }
-      plate(12, 3, 3, 9, brass);
-      b(13, 1, 1, 8, light);
-      b(11, 3, 5, 1, light);
-    } else if (i === 1) {
-      plate(8, 6, 10, 6, slate, steel);
-      plate(6, 4, 14, 5, steel);
-      b(7, 5, 12, 2, ink);
-      b(9, 6, 8, 1, color);
-      b(10 + lift, 2, 2, 2, brass);
-      b(15, 1 - lift, 1, 1, light);
-    } else if (i === 2) {
-      b(11, 5, 4, 7, color);
-      for (let j = 0; j < 3; j++)
-        plate(7 + j, 10 - j * 3, 12 - 2 * j, 2, slate, color);
-      plate(11, 1 + lift, 4, 4, color);
-    } else if (i === 3) {
-      for (const x of [7, 14]) {
-        plate(x, 5, 5, 7, steel);
-        b(x, 5, 5, 3, color);
-        b(x + 1, 3, 3, 2, color);
-        b(x + 2, 2, 1, 4, light);
-        b(x + 1, 10, 3, 1, ink);
-      }
-    } else {
-      for (let j = 0; j < 8; j++) {
-        const a = (j * Math.PI) / 4 + t / 4,
-          r = i === 4 ? 6 : 7,
-          x = 12 + r * Math.cos(a),
-          y = 6 + 5 * Math.sin(a);
-        b(x - 1, y - 1, 4, 4, ink);
-        b(x, y, 2, 2, color);
-      }
-      for (let j = -4; j <= 4; j++) {
-        const w = 4 - Math.abs(j);
-        b(12 - w, 6 + j, 2 * w + 2, 1, color);
-        b(13 - w, 6 + j, w + 1, 1, i === 4 ? light : ink);
-      }
-    }
-    return c.canvas;
-  }
   const step = running ? Math.round(2 * Math.sin(t)) : 0;
   for (const side of [-1, 1]) {
     const x = side === 1 ? 14 : 8;

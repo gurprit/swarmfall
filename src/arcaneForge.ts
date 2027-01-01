@@ -52,8 +52,8 @@ export const elements: Element[] = [
   "arcane",
   "arcane",
   "physical",
+  "shadow",
   "divine",
-  "shield",
   "fire",
   "arcane",
   "divine",
@@ -61,6 +61,8 @@ export const elements: Element[] = [
   "ice",
   "shield",
   "fire",
+  "physical",
+  "arcane",
 ];
 export const palettes = {
   fire: ["#fffdea", "#ffe36c", "#ff8128", "#e53729", "#652940"],

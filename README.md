@@ -1,18 +1,24 @@
 # Swarmfall
 
-**Arcane Forge · 0.7** has an offline solo campaign and a public co-op battle for up to eight wizards. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. Neither mode needs an account.
+**Arcane Forge · 0.8** has an offline solo campaign and a public co-op battle for up to eight wizards. Defend one keep for 20 waves, unlock Nightmare, or push the same build into Endless. The four chapters change the atmosphere and enemies of the same arena. Neither mode needs an account.
 
 [Play in your browser](https://gurprit.github.io/swarmfall/) · [Download the standalone game](https://raw.githubusercontent.com/gurprit/swarmfall/gh-pages/Swarmfall-Arcane-Forge.zip)
 
 On Android, open the play link in Chrome. For offline use, extract the ZIP before opening the HTML file. A browser that blocks storage can keep progress only while the page stays open. The hosted game, local copies and different browsers may each have separate saves.
 
+## Tower Range
+
+[Try the four new towers at level five](https://gurprit.github.io/swarmfall/?arsenal=08) or select **How to Play → Tower Range**. Tap **Start Wave 14** to face three ranks of enemies immediately. You have 5,000 spare scrap for experimenting. Restart restores the practice setup. Choose **Leave range** from the pause menu to return to the title. Practice never writes the campaign, best wave or Nightmare unlock.
+
+All eleven towers have five levels. Select a tower to see its animated model, current damage and fire interval, and what the next upgrade does. Tap Upgrade repeatedly to keep spending scrap. Done closes the panel. Existing Hive and Bell builds become Gloop and Sunfall at the same level, position and resale value.
+
 ## Multiplayer
 
-Open the play link on each device and tap **Multiplayer**. Everyone joins the same public battlefield automatically. Whoever arrives first starts fighting immediately. Check the online count and the colored player numbers to find teammates. Your wizard has a **YOU** marker and a white dot on the minimap.
+Refresh the game on every device when changing versions. Version 0.8 uses a separate co-op room because the network frames now include tower cooldowns, helper ranks and new weapon effects. Open the play link on each device and tap **Multiplayer**. Everyone joins the same public battlefield automatically. Whoever arrives first starts fighting immediately. Check the online count and the colored player numbers to find teammates. Your wizard has a **YOU** marker and a white dot on the minimap.
 
 - Drag anywhere on the field or use WASD or arrow keys. Each wizard attacks automatically and gets their own orbiting Moon Motes and shield. Red circles mark incoming blasts. Move out before the ring closes.
 - Defend a shared keep and a team health bar called the Ward. Anyone can collect XP and heals for the group. Spell drops give a bonus cast to the wizard who picks them up.
-- Towers, spells and team upgrades advance automatically. There are 20 waves with three-second breaks. Defeat or victory starts a new battle after six seconds. The battle menu lets you leave without changing your solo save.
+- Towers, spells and team upgrades advance automatically. Gloop and Sunfall start the defense. The keep adds a tower each wave through wave 10. All towers gain a level on waves 4, 8, 12 and 16. There are 20 waves with three-second breaks. Defeat or victory starts a new battle after six seconds. The battle menu lets you leave without changing your solo save.
 - The first player hosts. Keep the host tab in the foreground. If the host leaves, remaining players try to find a new host and start a fresh battle. A full field asks newcomers to retry. There are no private rooms, accounts, persistent raid saves or host verification.
 
 **Network and privacy.** This is a public peer-hosted game. PeerJS uses a WebSocket for matchmaking. Browser connections use WebRTC data channels and may use STUN or TURN. Direct connections can expose network addresses to the other endpoint. Only movement and gameplay data are needed. No camera or microphone permissions are required. Mobile sleep, restrictive networks or a signaling outage can interrupt a run. The host controls the simulation, so use this for casual play.
@@ -70,7 +76,7 @@ Before a wave, open **Forge** at the end of the tower bar. Sheep Bomb and two Mo
 | BFG · Big Fern Gun | Charges a green seed that lashes foes and bursts | Aegis doubles its vine targets |
 | Moon Motes | Two to four stars of charged dust sweep the outer ring | Aegis adds chill on contact |
 | Aegis | Counter-rotating shields shove enemies back | Enhances motes and the BFG |
-| Ember Wyrm | One to three orbiting dragons spit fire | Hive bees explode in flaming honey |
+| Ember Wyrm | One to three orbiting dragons spit fire | Gloop ghosts burst into dragon fire |
 
 Each chapter ends with a boss. Gilded Maw leaps and releases slimes in Ember Vale, the Colossus calls runners in Moonfen, War Maestro rallies armour in Frostveil and the Rift King opens flanking portals in The Rift. See **How to Play → Bestiary** for enemy tactics. Defeat wave 20 and choose the last reward to unlock **Nightmare** on the title screen. That mode multiplies enemy health by 1.65 and standard approach speed by 1.14. Endless starts at wave 21 and keeps your current powers and towers.
 
@@ -88,6 +94,7 @@ Append `?debug` to the page URL and expand the FPS readout. Reset selects a wave
 - Phaser uses the MIT license. Fontsource packages provide Press Start 2P and Chakra Petch under the SIL Open Font License. Vite embeds notices in the output HTML.
 
 - `src/forge.ts` keeps ranks, queued casts, cooldowns, helpers and orbiters in the run save. Transient helpers are capped at 128 and cleared between waves. `src/menagerie.ts` schedules substitutions and special enemy turns. Saves made before 0.5 receive starter powers and start their kill and elapsed counters on load.
+- `src/towerArt.ts` draws 48-pixel tiles with eight cached frames per tower and level. `src/siegeFX.ts` projects the solar columns and spectrum beams. `src/towerRange.ts` creates the practice battle.
 - `src/forgeArt.ts` generates eight-frame pixel sprites. `src/arcaneForge.ts` adapts the Dungeon Deck Arcane Forge study to typed canvas drawing with sampled charge, orbit, burst and aftermath effects. `src/workshop.ts` presents powers, links and the bestiary.
 
 ## Balance reference
@@ -96,18 +103,20 @@ Values below are starting parameters. Range and movement use world units. Fire i
 
 | Weapon | Scrap | Damage | Interval | Range | Development |
 |---|---:|---:|---:|---:|---|
-| Arrow |45|14|0.46|255|Pierce, 18% double damage, extra targets|
-| Bomb |65|47|2.00|245|91 radius, two secondary blasts from tier 2|
-| Tesla |80|21|1.10|215|Three initial targets, chains within 142, 24% stun|
-| Rocket |95|60|1.85|345|Homing, 66 radius, one missile per tier|
-| Frost |55|10|1.30|200|Two seconds of chill, 22% freeze chance per tier|
-| Gravity |75|15|1.80|225|Pull 32 per tier toward impact|
-| Granny Lodge |70|22|3.60|310|Repeated rolling pin hits, twins, area stun|
-| Hive |65|12|2.60|325|Three, five or seven homing bees|
-| Bell |90|30|3.50|200|Repel, stun, double toll|
+| Arrow |45|14|0.46|255|Pierce, 18% double damage, long shots and explosive arrows|
+| Bomb |65|47|2.00|245|91 radius, two, four and finally eight secondary blasts|
+| Tesla |80|21|1.10|215|Three initial targets, 24% stun, longer jumps and shockwaves|
+| Rocket |95|60|1.85|345|One missile per tier, blast radius rises from 66 to 112|
+| Frost |55|10|1.30|200|Chill, freeze and triple damage to already frozen targets at level five|
+| Gravity |75|15|1.80|225|Pull 32 per tier toward impact, crush nearby enemies, then implode|
+| Granny Lodge |70|22|3.60|310|Rolling pins, area stun, up to four fighters who drop bombs|
+| Gloop |65|12|2.60|325|Three to seven homing slime ghosts, slowing acid pools, eruptions|
+| Sunfall |90|74|3.50|365|Marks one to three fixed impact zones, then strikes from the sky|
+| Ripper |75|24|2.25|290|One to five spinning saws hit once on each pass|
+| Prism |100|38|2.10|335|Piercing beams widen and spread into a five-ray fan|
 | Defender |–|19|0.35|238|Card-based growth|
 
-Start with 135 scrap. Each standing tower adds 5 to new build prices. Upgrades cost ceil(base × 0.85 × current tier). Each tier adds 65% base damage. Tier 3 multiplies rate by 1.45. Selling returns 70% rounded down. Minimum spacing is 58 between towers and 70 from center.
+Start with 135 scrap. Each standing tower adds 5 to new build prices. Upgrades cost ceil(base × 0.85 × current tier). Each tier adds 65% base damage. Tiers 3–5 multiply rate by 1.45. Selling returns 70% rounded down. Minimum spacing is 58 between towers and 70 from center.
 
 **Shatter** consumes freeze for a 70% secondary blast. **Overload** adds a full-strength radius 95 shock on Tesla hits against frozen enemies. **Cluster Destruction** uses actual displacement to increase blast coverage. The label triggers on explosive hits within two seconds of a pull.
 
@@ -128,9 +137,9 @@ Waves 1–5 open with nine nearby attackers. Wave n fields round(30 + 6n + 1.45n
 
 ## Verification and limitations
 
-46 Vitest checks passed, including branching hits, shared lightning in co-op, old saves, orbital chill, projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Hive and Bell. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Fourteen Chromium Playwright checks passed covering reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
+52 Vitest checks passed, including five-tier upgrades for all towers, returning blades, acid pools, delayed sunbeams, piercing beams, co-op tower frames, branching hits, shared lightning in co-op, old saves, orbital chill, projection, tower selection, animation timing, projectile anchors, deterministic impacts and save parity with launch callbacks. Three seeded simulations cleared wave 20 without cheats using a circular patrol and first-card picks. Two opened with Arrow/Frost or Bomb/Tesla. The third bought Forge ranks and opened with Granny Lodge, Gloop and Sunfall. Combat took about 20 minutes of simulated time, excluding menus. These are scripted runs. Human pacing and difficulty still need playtesting. The production build passed. Fifteen Chromium Playwright checks passed covering practice upgrades and campaign isolation, reduced-motion combat, mouse and emulated portrait touch placement, wave start, pause, save, continue, restart and rotation during placement, combat and the Wave 10 reward screen. A mobile test with storage disabled checks starting a wave and continuing within the same tab. Mobile Forge tests cover crafting, all three exits with zero embers, upgrade persistence, reloading, building Granny Lodge and entering combat. The joystick tests cover floating controls on both sides, tap versus drag, steering through turns, touch cancellation, focus loss and rotation. They also check upgrading from an old settings save, changing the fixed side while paused and persistence across reload. The placement test also rejects a sky tap, verifies the saved tower location, rotates to landscape and upgrades the same tower by tapping its elevated sprite.
 
-With seed 1234 and circular patrols, the first wave produced 288 kills for two simulated wizards and 720 for eight, including splits. The eight-wizard run peaked at 133 enemies alive across the arena. These figures measure simulation load, not rendered phone performance.
+With seed 1234 and circular patrols, the first wave produced 288 kills for two simulated wizards and 720 for eight, including splits. The eight-wizard run peaked at 138 enemies alive across the arena. These figures measure simulation load, not rendered phone performance.
 
 The multiplayer browser test uses two Chromium contexts and local signaling. It checks shared kills, joining during a wave, leaving, rejoining, a host change and solo save preservation. A separate offline test checks the retry path and solo play. The Cloud run used a loopback TCP TURN relay. Public PeerJS matchmaking and two physical phones on different networks were not verified in this environment.
 
@@ -146,7 +155,7 @@ Linux cloud VM, AMD EPYC 9V74, 5 visible logical CPUs, Node 24.22.3. Observed mi
 |2,000|0.428|1.819|
 |5,000|1.588|6.668|
 
-Physical Android frame rates remain unmeasured. Closely packed enemies may overlap. Dense support and area queries can spike. Upgrades are linear with named tier effects. Tower inspection shows base intervals before bonuses. Save data is local to the browser origin with one slot and no schema migration. Managed browsers may block file URLs. Very small landscape layouts have limited placement space.
+Physical Android frame rates remain unmeasured. Closely packed enemies may overlap. Dense support and area queries can spike. Upgrades are linear with named tier effects. Tower inspection includes tier and card bonuses. Damage is per hit and omits situational multipliers. Save data is local to the browser origin with one slot and no schema migration. Managed browsers may block file URLs. Very small landscape layouts have limited placement space.
 
 ## Roadmap
 
@@ -178,4 +187,4 @@ The wizard now winds up during the existing cooldown. His blade extends or staff
 - `src/art.ts` shares the grip and staff positions between poses and effects. `src/motion.ts` blends each projectile's painted origin towards the target's body as the simulated shot travels. Shots already in flight on load use a neutral height until impact.
 - `src/combatArt.ts` draws sword crescents, charging orbits, bolt trails and branching electrical links. `src/crystal.ts` caches 16 frames of a rotating, layered gem for the keep and XP drops.
 - `src/impacts.ts` draws each burst from its age and target ID. Visual sampling never consumes gameplay random numbers. The renderer keeps up to 48 recent contacts, with detailed effects on up to 16 visible hits at once or four at low frame rates. Switching off Full particles gives short contact glints. The system reduced-motion preference also suppresses camera shake, enemy recoil, crystal rotation and large blade sweeps.
-- The optional **Impact Lab** includes the seven original weapon impacts, three combinations and ten new Forge effect previews. Some powers share an elemental effect family. Visit `/tools/` in the development server or open the separate lab build. Choose a seed and compare the effects at the same point on the timeline. Drag to pause, use the arrow keys for 1 ms steps or play at 0.1× to 1× speed. The lab has no access to run state and writes no saves.
+- The optional **Impact Lab** includes the seven original weapon impacts, three combinations and twelve Forge and tower effect previews. Some powers share an elemental effect family. Visit `/tools/` in the development server or open the separate lab build. Choose a seed and compare the effects at the same point on the timeline. Drag to pause, use the arrow keys for 1 ms steps or play at 0.1× to 1× speed. The lab has no access to run state and writes no saves.

@@ -3,7 +3,10 @@ import { colors, rate } from "./raid";
 import { read } from "./storage";
 import { forgeSprite, foeSprite } from "./forgeArt";
 import { draw as arcane, elements } from "./arcaneForge";
-import { chapter } from "./data";
+import { sunRadius } from "./forge";
+import { towerSprite, wheel } from "./towerArt";
+import { spectrum, sunPillar } from "./siegeFX";
+import { chapter, towerIds } from "./data";
 import { cast, bolt, discharge, moonMote, sword } from "./combatArt";
 import { crystals } from "./crystal";
 import { drawImpact } from "./impacts";
@@ -26,30 +29,34 @@ import {
 } from "./art";
 const sequence = (fn: (f: number) => HTMLCanvasElement) =>
   Array.from({ length: 8 }, (_, i) => fn(i));
-const frames = Array.from({ length: 18 }, (_, i) =>
-  sequence((f) => (i < 13 ? sprite(i, f) : foeSprite(i - 7, f))),
+const frames = Array.from({ length: 11 }, (_, k) =>
+  sequence((f) => (k < 6 ? sprite(k + 7, f) : foeSprite(k, f))),
 );
-const forgeFrames = Array.from({ length: 16 }, (_, i) =>
-  sequence((f) => forgeSprite(i + 7, f)),
+const forgeFrames = Array.from({ length: 13 }, (_, i) =>
+  sequence((f) => forgeSprite(i + 10, f)),
 );
-export const art = [
-  ...frames.slice(0, 7).map((row) => row[0]),
-  ...forgeFrames.map((row) => row[0]),
-];
-export const enemyArt = frames.slice(7).map((row) => row[0]);
-export const iconFrame = (k: number, f: number) => forgeFrames[k - 7][f % 8];
-const turrets = [1, 2, 3].map((l) =>
-  Array.from({ length: 10 }, (_, i) =>
-    i < 7
-      ? l === 1
-        ? frames[i]
-        : sequence((f) => sprite(i, f, l))
-      : l === 1
-        ? forgeFrames[i - 7]
-        : sequence((f) => forgeSprite(i, f, l)),
-  ),
+export const iconFrame = (k: number, f: number) => forgeFrames[k - 10][f % 8];
+const wheels = sequence(wheel);
+// Cache only tiers that have actually been built.
+const turrets = new Map<number, HTMLCanvasElement[]>();
+export function towerFrame(k: number, l: number, f: number) {
+  const id = k * 10 + l;
+  let row = turrets.get(id);
+  if (!row) {
+    row = sequence((i) => towerSprite(k, i, l));
+    turrets.set(id, row);
+  }
+  return row[f % 8];
+}
+export const art = Array.from({ length: 23 }, (_, k) =>
+  towerIds.includes(k)
+    ? towerFrame(k, 1, 0)
+    : k === 6
+      ? sprite(6)
+      : iconFrame(k, 0),
 );
-const fort = frames[0].map((_, f) => citadel(f));
+export const enemyArt = frames.map((row) => row[0]);
+const fort = sequence(citadel);
 const poses = new Map<string, HTMLCanvasElement>();
 function wizard(
   f: number,
@@ -350,7 +357,7 @@ export function effect(a: Point, b: Point, k: number, r = 0, label = "") {
     o.frequency.value =
       [
         520, 110, 830, 165, 950, 240, 640, 320, 715, 535, 195, 310, 1190, 85,
-        890, 410, 140,
+        890, 410, 140, 320, 1450,
       ][k] ?? 430;
     o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
     g.gain.value = settings.volume * (damage ? 0.00042 : 0.001);
@@ -631,16 +638,48 @@ export function render(
         if (obscuresHero(p, size * 0.67, size * 0.85)) c.globalAlpha = 0.4;
         if (!low) c.drawImage(glows[t.k], -40, -70, 80, 80);
         c.drawImage(
-          turrets[t.l - 1][t.k][frame],
+          towerFrame(
+            t.k,
+            t.l,
+            reducedMotion.matches
+              ? 0
+              : (frame + Math.abs(Math.round(t.x + t.y))) % 8,
+          ),
           -size / 2,
           -size * 0.86 + kick * 7,
           size,
           size - kick * 7,
         );
-        for (let i = 0; i < t.l; i++) b(-7 + i * 6, -4, 4, 4, "#fff7bc");
+        if (detail && t.l >= 4) {
+          for (let j = 0; j < 4; j++) {
+            const a = clock * 2.5 + j * 1.57;
+            b(
+              Math.cos(a) * size * 0.43,
+              -size * 0.42 + Math.sin(a) * 9,
+              4,
+              4,
+              j % 2 ? "#fff3b9" : weapons[t.k].color,
+            );
+          }
+        }
         if (kick > 0) {
           c.globalAlpha *= kick;
           c.drawImage(glows[t.k], -38, -80, 76, 76);
+          if (detail) {
+            const y = -size * 0.56;
+            for (let j = 0; j < 7; j++) {
+              const a = 3.14 + j * 0.52;
+              b(
+                Math.cos(a) * (1 - kick) * 40,
+                y + Math.sin(a) * (1 - kick) * 44,
+                4,
+                4,
+                weapons[t.k].color,
+              );
+            }
+            b(-12 * kick, y, 24 * kick, 3, "#fffcdf");
+            b(-2, y - 13 * kick, 4, 26 * kick, "#fffcdf");
+          }
         }
       },
     });
@@ -652,7 +691,13 @@ export function render(
         p,
         draw: () => {
           c.globalAlpha = 0.65;
-          c.drawImage(art[kind], -36, -63, 73, 73);
+          c.drawImage(
+            towerFrame(kind, 1, accents ? frame : 0),
+            -36,
+            -63,
+            73,
+            73,
+          );
         },
       });
   }
@@ -694,7 +739,7 @@ export function render(
         if (m.k === 8) c.translate(0, -10 - pulse * 4);
         if (m.k === 7 && m.cd < 0) c.translate(0, Math.sin(m.cd * 10) * 13);
         c.drawImage(
-          frames[7 + skin][m.k === 8 && m.ice <= 0 ? frame : f],
+          frames[skin][m.k === 8 && m.ice <= 0 ? frame : f],
           -size / 2,
           -size * 0.86,
           size,
@@ -713,16 +758,78 @@ export function render(
     });
   }
   function drawAlly(u: import("./forge").ForgeUnit) {
-    if (u.k === 9) return;
+    if (u.k === 18 && u.cd > 0) return;
     const o = previous.get(u);
     const x = u.x + ((o?.x ?? u.x) - u.x) * (1 - alpha);
     const y = u.y + ((o?.y ?? u.y) - u.y) * (1 - alpha);
     const p = camera.project(x, y);
     const k = u.k;
-    const size = [48, 58, 37, 74, 39, 38, 45, 55, 26, 55, 31, 18][k - 10];
+    if (k === 9 || k === 23) {
+      const solar = k === 9;
+      const r = solar ? sunRadius(u.rank) : 58;
+      if (u.y - r > bottom || !visible(p, r * 2, 180)) return;
+      circle(u, r, solar ? "#ffd466b0" : "#93ff4e96");
+      c.fillStyle = solar ? "#ffab3020" : "#65de383d";
+      c.fill();
+      if (solar) {
+        circle(u, (r * u.life) / (u.age + u.life), "#fff6ae");
+        if (detail) {
+          const q = camera.project(x, y, 32 + u.life * 150);
+          c.drawImage(glows[9], q.x - 42, q.y - 42, 84, 84);
+          b(q.x - 2, q.y - 15, 4, 30, "#fff291");
+          b(q.x - 14, q.y - 2, 28, 4, "#fff6b7");
+          b(q.x - 5, q.y - 5, 10, 10, "#fff");
+        }
+      }
+      if (detail)
+        for (let j = 0; j < 8; j++) {
+          const a = (j * Math.PI) / 4 + (solar ? u.age * 2 : 0);
+          const radius = solar ? r : 10 + ((j * 23) % 44);
+          const q = camera.project(
+            x + Math.cos(a) * radius,
+            y + Math.sin(a) * radius,
+            solar ? 0 : (u.age * 28 + j * 5) % 20,
+          );
+          if (camera.inFront(q))
+            b(
+              q.x - 2,
+              q.y - 2,
+              4,
+              solar ? 7 : 4,
+              solar ? "#ffffbb" : "#beff63",
+            );
+        }
+      return;
+    }
+    const size =
+      k === 22
+        ? u.rank === 1
+          ? 50
+          : 72
+        : [48, 58, 37, 74, 39, 38, 45, 55, 51, 55, 31, 18][k - 10];
     if (!visible(p, size + 30, size + u.lift + 30)) return;
     const grounded = k === 10 || k === 11 || k === 17 || k === 20;
-    const colorId = k >= 17 ? [7, 8, 13, 11, 16][k - 17] : k;
+    const colorId = k >= 17 ? [7, 8, 13, 11, 16, 17][k - 17] : k;
+    if (detail && (k === 18 || k === 22)) {
+      const direction = k === 22 && u.age > 0.7 ? -1 : 1;
+      for (let j = 1; j <= 7; j++) {
+        const tail = j * 6 * direction;
+        const q = camera.project(
+          x - Math.cos(u.angle) * tail,
+          y - Math.sin(u.angle) * tail,
+          u.lift + Math.sin(j * 2 + u.age * 15) * 7,
+        );
+        const w = q.scale * (9 - j);
+        if (camera.inFront(q))
+          b(
+            q.x - w / 2,
+            q.y - w / 2,
+            w,
+            w,
+            j % 3 === 0 ? "#fff8a8" : weapons[colorId].color + "bf",
+          );
+      }
+    }
     if (k === 12 || k === 20)
       circle(u, k === 12 ? 46 : 30, weapons[colorId].color);
     if (k === 14) {
@@ -822,7 +929,9 @@ export function render(
         if (k === 17 && u.cd > 0.36) c.rotate((u.cd - 0.36) * 1.5);
         if (k === 20 && u.life < 0.25) c.scale(1.22, 1.22);
         c.drawImage(
-          iconFrame(k, Math.floor(u.age * 14)),
+          k === 22
+            ? wheels[Math.floor(u.age * 24) % 8]
+            : iconFrame(k, Math.floor(u.age * 14)),
           -size / 2,
           -size * (grounded ? 0.86 : 0.5),
           size,
@@ -965,6 +1074,17 @@ export function render(
     }
     c.globalAlpha = Math.min(1, remaining * 4);
     const p = camera.project(e.x, e.y);
+    if (e.k === 18 && (e.r === 12 || e.r === 22)) {
+      const near = camera.rowY(camera.zoom * 4);
+      if (e.y <= near || e.end.y <= near) {
+        const a = camera.project(e.x, Math.min(near, e.y), 47);
+        const end = camera.project(e.end.x, Math.min(near, e.end.y), 22);
+        spectrum(c, a, end, age, e.r, detail);
+      }
+      continue;
+    }
+    if (e.k === 9 && e.r >= 98 && visible(p, 190, 240))
+      sunPillar(c, p, age, detail);
     if (e.label === "Heal" && e.k === 4 && e.r === 115) {
       // Simultaneous support casts share the same patch of ground.
       if (!visible(p, 60, 90)) continue;
@@ -989,7 +1109,11 @@ export function render(
       }
       continue;
     }
-    if (e.k >= 7 && e.r >= 40 && visible(p, 190, 180) && burstsLeft-- > 0) {
+    if (
+      ((e.k >= 7 && e.r >= 40) || (e.k <= 5 && e.r >= 60)) &&
+      visible(p, 190, 180) &&
+      burstsLeft-- > 0
+    ) {
       const point = { x: p.x, y: p.y - 20 * p.scale };
       arcane(
         c,
@@ -998,7 +1122,7 @@ export function render(
           to: point,
           t: 0.6 + (age / 0.42) * 0.4,
           element: elements[e.k],
-          tier: e.k === 12 || e.k === 13 ? 3 : 2,
+          tier: e.k === 12 || e.k === 13 || e.r >= 140 ? 3 : 2,
           seed: Math.round(e.x + e.y),
         },
         { reduced: !detail, density: 0.65 },
