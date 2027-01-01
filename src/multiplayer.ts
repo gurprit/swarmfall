@@ -3,7 +3,7 @@ import { Raid, rate } from "./raid";
 import { RaidView, pack } from "./raidFrame";
 import { snapshot } from "./render";
 
-const room = "gurprit-swarmfall-arcane-raid-v1";
+const room = "gurprit-swarmfall-arcane-raid-v2";
 const options: PeerOptions =
   location.hostname === "127.0.0.1" &&
   new URLSearchParams(location.search).has("localRaid")

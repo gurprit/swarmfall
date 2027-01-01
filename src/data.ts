@@ -8,7 +8,7 @@ export const weapons = [
     time: 0.46,
     r: 255,
     color: "#efca70",
-    path: "Pierce → twin shot → rapid ballista",
+    path: "Piercing arrows|Twin bows|Rapid triple shot|Four long piercers|Five explosive arrows",
   },
   {
     name: "Bomb",
@@ -17,7 +17,7 @@ export const weapons = [
     time: 2,
     r: 245,
     color: "#ff904f",
-    path: "Blast → clusters → artillery",
+    path: "Explosive shells|Twin bomblets|Rapid clusters|Four bomblets|Eight-way firestorm",
   },
   {
     name: "Tesla",
@@ -26,7 +26,7 @@ export const weapons = [
     time: 1.1,
     r: 215,
     color: "#93afff",
-    path: "Stun → extra chains → storm",
+    path: "Chain stun|Fourth link|Rapid five-link arc|Longer jumps|Shockwave per link",
   },
   {
     name: "Rocket",
@@ -35,7 +35,7 @@ export const weapons = [
     time: 1.85,
     r: 345,
     color: "#ff627b",
-    path: "Homing blast → twin → barrage",
+    path: "Homing blast|Twin rockets|Rapid salvo|Four heavy rockets|Five crater blasts",
   },
   {
     name: "Frost",
@@ -44,7 +44,7 @@ export const weapons = [
     time: 1.3,
     r: 200,
     color: "#63ecff",
-    path: "Chill → deep freeze → blizzard",
+    path: "Chilling mist|Deep freeze|Rapid blizzard|Wider whiteout|Shatter frozen foes",
   },
   {
     name: "Gravity",
@@ -53,7 +53,7 @@ export const weapons = [
     time: 1.8,
     r: 225,
     color: "#d58aff",
-    path: "Pull → vortex → singularity",
+    path: "Pull enemies in|Stronger vortex|Rapid singularity|Crushing core|Implosion pulse",
   },
   {
     name: "Defender",
@@ -71,25 +71,25 @@ export const weapons = [
     time: 3.6,
     r: 310,
     color: "#ff8aae",
-    path: "Rolling pins → twins → stunning swings",
+    path: "Rolling-pin fighter|Twin fighters|Stunning swings|Three grannies|Four bomb grannies",
   },
   {
-    name: "Hive",
+    name: "Gloop",
     cost: 65,
     d: 12,
     time: 2.6,
     r: 325,
-    color: "#ffbb32",
-    path: "3 bees → 5 bees → 7 bees",
+    color: "#a5ff4a",
+    path: "Three slime ghosts|Five ghosts|Seven ghosts|Acid pools|Pools erupt",
   },
   {
-    name: "Bell",
+    name: "Sunfall",
     cost: 90,
-    d: 30,
+    d: 74,
     time: 3.5,
-    r: 200,
-    color: "#81fff2",
-    path: "Repel → stun → double toll",
+    r: 365,
+    color: "#ffb13a",
+    path: "Call a sunbeam|Wider impact|Twin strikes|Stunning flares|Triple supernova",
   },
   {
     name: "Sheep Bomb",
@@ -154,8 +154,33 @@ export const weapons = [
     color: "#ff6f48",
     path: "Tiny dragons circle you and spit fire. Hatch one dragon per rank.",
   },
+  {
+    name: "Ripper",
+    cost: 75,
+    d: 24,
+    time: 2.25,
+    r: 290,
+    color: "#ff865c",
+    path: "Returning saw|Wider blade|Twin saws|Three saws|Five-way shredder",
+  },
+  {
+    name: "Prism",
+    cost: 100,
+    d: 38,
+    time: 2.1,
+    r: 335,
+    color: "#ff82df",
+    path: "Piercing laser|Wider beam|Twin rays|Three rays|Five-ray spectrum",
+  },
 ];
-export const towerIds = [0, 1, 2, 3, 4, 5, 7, 8, 9];
+export const towerIds = [0, 1, 2, 3, 4, 5, 7, 8, 9, 17, 18];
+export const maxTier = 5;
+export function towerDamage(k: number, l: number, stats: number[]) {
+  return weapons[k].d * (1 + 0.65 * (l - 1)) * (1 + 0.18 * stats[5]);
+}
+export function towerDelay(k: number, l: number, stats: number[]) {
+  return weapons[k].time / ((1 + 0.15 * stats[6]) * (l >= 3 ? 1.45 : 1));
+}
 export function bossName(n: number) {
   if (n === 5) return "Gilded Maw";
   if (n === 15) return "War Maestro";

@@ -1,6 +1,6 @@
 import { enemyTurn, onDefeat, extraFoe } from "./menagerie";
 import { freshForge, forgeTick, forgeTower, clearForge } from "./forge";
-import { towerIds } from "./data";
+import { towerIds, maxTier, towerDamage, towerDelay } from "./data";
 import { weapons, foes, wave, upgrades, meleeReach } from "./data";
 export type Point = { x: number; y: number };
 export type Tower = Point & { k: number; l: number; cd: number; paid: number };
@@ -147,7 +147,7 @@ export class Game {
     if (sell) {
       this.cash += Math.floor(t.paid * 0.7);
       this.towers.splice(this.towers.indexOf(t), 1);
-    } else if (t.l < 3 && this.cash >= this.cost(t)) {
+    } else if (t.l < maxTier && this.cash >= this.cost(t)) {
       this.cash -= this.cost(t);
       t.paid += this.cost(t);
       t.l++;
@@ -223,7 +223,9 @@ export class Game {
   impact(m: Mob, k: number, d: number, l: number) {
     const explosive = k === 1 || k === 3;
     if (explosive) {
-      const r = (k === 1 ? 91 : 66) * (1 + 0.18 * this.stats[7]);
+      const r =
+        (k === 1 ? 91 : l >= 5 ? 112 : l === 4 ? 86 : 66) *
+        (1 + 0.18 * this.stats[7]);
       let cluster = false;
       this.grid.visit(m, r, (e) => {
         this.hit(e, d, k);
@@ -234,23 +236,37 @@ export class Game {
         }
       });
       this.fx(m, m, k, r, cluster ? "Cluster destruction" : "");
-      if (k === 1 && l > 1)
-        for (const side of [-1, 1])
-          this.blast({ x: m.x + side * 69, y: m.y }, 65, d * 0.45, k);
+      if (k === 1 && l > 1) {
+        const count = l === 5 ? 8 : l === 4 ? 4 : 2,
+          reach = l >= 4 ? 106 : 69;
+        for (let i = 0; i < count; i++) {
+          const a = (i * Math.PI * 2) / count;
+          this.blast(
+            { x: m.x + Math.cos(a) * reach, y: m.y + Math.sin(a) * reach },
+            65,
+            d * 0.45,
+            k,
+          );
+        }
+      }
     } else if (k === 4 || k === 5) {
       const r = (k === 4 ? 82 : 120) + 18 * l;
       this.grid.visit(m, r, (e) => {
         this.hit(e, d, k);
         if (k === 4) {
+          if (l === 5 && e.ice > 0) this.hit(e, d * 2, k);
           e.slow = 2;
           if (this.rng() < 0.22 * l) e.ice = 1 + 0.4 * this.stats[9];
         } else {
+          if (l >= 4 && dist(e, m) < 65) this.hit(e, d, k);
           move(e, m, 32 * l);
           e.pull = 2;
         }
       });
       this.fx(m, m, k, r);
+      if (k === 5 && l === 5) this.blast(m, 96, d * 1.5, k);
     } else if (k === 2) {
+      if (l === 5) this.blast(m, 60, d * 0.45, k);
       if (m.ice > 0) this.blast(m, 95, d, k, "Overload");
       if (this.rng() < 0.24) m.stun = 0.55;
       this.hit(m, d, k);
@@ -266,15 +282,11 @@ export class Game {
       t.cd = 0.1;
       return;
     }
-    t.cd =
-      w.time /
-      ((k === 6 ? 1 + 0.18 * s[1] : 1 + 0.15 * s[6]) * (l === 3 ? 1.45 : 1));
+    t.cd = k === 6 ? w.time / (1 + 0.18 * s[1]) : towerDelay(k, l, s);
     const d =
-      w.d *
-      (1 + 0.65 * (l - 1)) *
-      (k === 6
-        ? (1 + 0.25 * s[0]) * (this.power > 0 ? 2 : 1)
-        : 1 + 0.18 * s[5]);
+      k === 6
+        ? w.d * (1 + 0.25 * s[0]) * (this.power > 0 ? 2 : 1)
+        : towerDamage(k, l, s);
     const melee = k === 6 && dist(t, target) <= meleeReach;
     if (k === 6)
       this.onAttack?.(Math.atan2(target.y - t.y, target.x - t.x), melee);
@@ -291,7 +303,7 @@ export class Game {
       } else if (k === 2) {
         this.fx(seen[i - 1] ?? t, target, k);
         this.impact(target, k, d, l);
-        target = this.nearest(target, 142, seen);
+        target = this.nearest(target, l >= 4 ? 212 : 142, seen);
       } else {
         const shot = { x: t.x, y: t.y, k, l, d, target: target.id };
         this.shots.push(shot);
@@ -461,7 +473,8 @@ export class Game {
         this.impact(m, a.k, a.d, a.l);
         if (a.k === 0) {
           const len = dist(from, m) || 1;
-          this.grid.visit(m, 85, (e) => {
+          if (a.l === 5) this.blast(m, 51, a.d * 0.6, 0);
+          this.grid.visit(m, a.l >= 4 ? 165 : 85, (e) => {
             if (
               e !== m &&
               dist(e, from) > dist(e, m) &&

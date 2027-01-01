@@ -412,7 +412,7 @@ test("orbiters follow the wizard, repel threats and launch fire", () => {
   expect(hits).toContain(16);
 });
 test.each([7, 8, 9])(
-  "tier 3 tower %i dispatches allies or tolls twice",
+  "tier 3 tower %i dispatches allies or twin solar strikes",
   (k) => {
     const g = new Game(45);
     g.cash = 500;
@@ -427,10 +427,10 @@ test.each([7, 8, 9])(
     const m = g.spawn(2, { x: 210, y: 0 });
     m.hp = m.max = 5000;
     g.tick(dt);
-    expect(g.forge.units.length).toBe(k === 7 ? 2 : k === 8 ? 7 : 1);
+    expect(g.forge.units.length).toBe(k === 7 ? 2 : k === 8 ? 7 : 2);
     for (let i = 0; i < 30; i++) g.tick(dt);
     expect(m.hp).toBeLessThan(m.max);
-    if (k === 9) expect(m.x).toBeGreaterThan(245);
+    if (k === 9) expect(g.forge.units).toHaveLength(0);
   },
 );
 test("jester splits once, mimic drops scrap, and champions arrive on schedule", () => {
@@ -524,4 +524,94 @@ test("saved orbital ranks give four Moon Motes and Aegis chills on contact", () 
   g.tick(dt);
   expect(m.hp).toBeLessThan(m.max);
   expect(m.slow).toBeGreaterThan(0);
+});
+
+function arsenal(k: number, l = 1) {
+  const g = new Game(77);
+  g.cash = 2000;
+  g.build(k, p);
+  for (let i = 1; i < l; i++) g.change(g.towers[0]);
+  g.start();
+  g.timer = g.hero.cd = g.forge.lightning = 100;
+  g.forge.ranks.fill(0);
+  const target = g.spawn(2, { x: p.x + 150, y: 0 });
+  target.stun = 5;
+  target.hp = target.max = 5000;
+  return { g, target };
+}
+
+test("each tower can reach tier five, reload and sell at its actual price", () => {
+  for (const k of [0, 1, 2, 3, 4, 5, 7, 8, 9, 17, 18]) {
+    const { g, target } = arsenal(k, 5);
+    g.tick(dt);
+    for (let i = 0; i < 30; i++) g.tick(dt);
+    expect(target.hp, k.toString()).toBeLessThan(target.max);
+    const loaded = Game.load(g.save());
+    loaded.phase = "prep";
+    const t = loaded.towers[0];
+    const cash = loaded.cash;
+    loaded.change(t);
+    expect(t.l).toBe(5);
+    expect(loaded.cash).toBe(cash);
+    loaded.change(t, true);
+    expect(loaded.cash).toBe(cash + Math.floor((2000 - cash) * 0.7));
+  }
+});
+
+test("Ripper hits once on each pass even after a save inside an enemy", () => {
+  const { g, target } = arsenal(17);
+  for (let i = 0; i < 12; i++) g.tick(dt);
+  expect(target.hp).toBe(4976);
+  const loaded = Game.load(g.save());
+  for (let i = 0; i < 32; i++) {
+    g.tick(dt);
+    loaded.tick(dt);
+  }
+  expect(target.hp).toBe(4952);
+  expect(loaded.save()).toBe(g.save());
+});
+
+test("Prism cuts through a row and misses flanking or rear enemies", () => {
+  const { g } = arsenal(18);
+  for (const [x, y] of [
+    [350, 2],
+    [350, 55],
+    [-70, 0],
+    [500, 0],
+  ])
+    g.spawn(2, { x, y });
+  g.tick(dt);
+  expect(g.mobs.map((m) => m.max - m.hp)).toEqual([38, 38, 0, 0, 0]);
+});
+
+test("Gloop leaves acid pools which slow and erupt", () => {
+  const { g, target } = arsenal(8, 5);
+  let eruptions = 0;
+  g.fx = (_a, _b, k, r) => {
+    if (k === 8 && r === 84) eruptions++;
+  };
+  g.tick(dt);
+  expect(g.forge.units.filter((u) => u.k === 18)).toHaveLength(7);
+  for (let i = 0; i < 31; i++) g.tick(dt);
+  expect(g.forge.units.filter((u) => u.k === 23)).toHaveLength(7);
+  expect(target.slow).toBeGreaterThan(0);
+  for (let i = 0; i < 45; i++) g.tick(dt);
+  expect(eruptions).toBe(7);
+});
+
+test("Sunfall marks ground before three staggered hits", () => {
+  const { g, target } = arsenal(9, 5);
+  target.stun = 0;
+  let bursts = 0;
+  g.fx = (_a, _b, k, r) => {
+    if (k === 9 && r === 154) bursts++;
+  };
+  for (let i = 0; i < 13; i++) g.tick(dt);
+  expect(target.hp).toBe(target.max);
+  expect(g.forge.units).toHaveLength(3);
+  for (let i = 0; i < 5; i++) g.tick(dt);
+  expect(bursts).toBe(1);
+  expect(target.stun).toBeGreaterThan(0);
+  for (let i = 0; i < 12; i++) g.tick(dt);
+  expect(bursts).toBe(3);
 });

@@ -1,5 +1,5 @@
 import type { Game, Point, Mob, Tower } from "./game";
-import { weapons } from "./data";
+import { weapons, towerDelay, towerDamage } from "./data";
 
 export type ForgeUnit = Point & {
   k: number;
@@ -13,6 +13,7 @@ export type ForgeUnit = Point & {
   rank: number;
   dx: number;
   dy: number;
+  hits?: number[];
 };
 export function freshForge() {
   return {
@@ -66,14 +67,15 @@ function push(m: Mob, p: Point, step: number) {
   m.x = Math.min(800, Math.max(-800, m.x + (m.x - p.x) * f));
   m.y = Math.min(800, Math.max(-800, m.y + (m.y - p.y) * f));
 }
-function toll(g: Game, p: Point, d: number, l: number) {
-  const r = weapons[9].r;
-  g.grid.visit(p, r, (m) => {
-    g.hit(m, d, 9);
-    push(m, p, 34);
-    if (l > 1) m.stun = Math.max(m.stun, 0.55);
-  });
-  g.fx(p, p, 9, r);
+// Aim one ray down the centre of the pack. Extra rays fan out symmetrically.
+function spread(l: number) {
+  return l === 5
+    ? [0, -0.32, 0.32, -0.64, 0.64]
+    : l === 4
+      ? [0, -0.32, 0.32]
+      : l === 3
+        ? [0, 0.32]
+        : [0];
 }
 export function forgeTower(g: Game, t: Tower, dt: number) {
   if ((t.cd -= dt) > 0) return;
@@ -84,22 +86,77 @@ export function forgeTower(g: Game, t: Tower, dt: number) {
     t.cd = 0.1;
     return;
   }
-  t.cd = w.time / ((1 + 0.15 * g.stats[6]) * (l === 3 ? 1.45 : 1));
-  const d = w.d * (1 + 0.65 * (l - 1)) * (1 + 0.18 * g.stats[5]);
-  if (k === 9) {
-    toll(g, t, d, l);
-    if (l === 3) add(g, unit(9, t, d, l, 0.45));
+  t.cd = towerDelay(k, l, g.stats);
+  const d = towerDamage(k, l, g.stats);
+  const aim = Math.atan2(m.y - t.y, m.x - t.x);
+  if (k === 17 || k === 18) {
+    for (const angle of spread(l)) {
+      const a = aim + angle,
+        dx = Math.cos(a),
+        dy = Math.sin(a);
+      if (k === 17) {
+        const blade = unit(22, t, d, l, 1.4);
+        blade.angle = a;
+        blade.lift = 20;
+        add(g, blade);
+      } else {
+        const end = { x: t.x + dx * w.r, y: t.y + dy * w.r };
+        g.fx(t, end, k, l === 1 ? 12 : 22);
+        g.grid.visit(t, w.r, (e) => {
+          const x = e.x - t.x,
+            y = e.y - t.y;
+          if (
+            x * dx + y * dy >= 0 &&
+            Math.abs(x * dy - y * dx) <= (l === 1 ? 12 : 22)
+          )
+            g.hit(e, d, k);
+        });
+      }
+    }
     return;
   }
-  const count = k === 7 ? Math.min(2, l) : 1 + 2 * l;
+  const count =
+    k === 9
+      ? l === 5
+        ? 3
+        : l >= 3
+          ? 2
+          : 1
+      : k === 7
+        ? [1, 2, 2, 3, 4][l - 1]
+        : Math.min(7, 1 + 2 * l);
+  const seen: Mob[] = [];
   for (let i = 0; i < count; i++) {
-    const u = unit(k === 7 ? 17 : 18, t, d, l, k === 7 ? 5 : 3, m);
-    u.x += (i - (count - 1) / 2) * 14;
-    u.lift = k === 7 ? 0 : 28;
-    u.angle = i * 2.4;
-    u.cd = k === 7 ? 0 : i * 0.065;
+    const target = i === 0 ? m : (g.nearest(t, w.r, seen) ?? m);
+    seen.push(target);
+    if (k === 9) {
+      // A fixed warning sigil is also the centre of the eventual blast.
+      add(g, unit(9, target, d, l, 0.48 + 0.21 * i));
+      continue;
+    }
+    const u = unit(k === 7 ? 17 : 18, t, d, l, k === 7 ? 5 : 3, target);
+    u.x += (i - (count - 1) / 2) * 9;
+    u.lift = k === 7 ? 0 : 35;
+    u.angle = aim;
+    u.cd = k === 7 ? 0 : i * 0.09;
     add(g, u);
   }
+}
+
+export const sunRadius = (rank: number) => 84 + rank * 14;
+function flySaw(g: Game, u: ForgeUnit) {
+  // The launch point stays in dx/dy, even after a mid-flight save.
+  const back = u.age >= 0.7;
+  const reach = weapons[17].r * Math.max(0, 1 - Math.abs(1 - u.age / 0.7));
+  u.x = u.dx + Math.cos(u.angle) * reach;
+  u.y = u.dy + Math.sin(u.angle) * reach;
+  const hits = (u.hits ??= []);
+  g.grid.visit(u, u.rank === 1 ? 28 : 42, (m) => {
+    const pass = back ? -m.id : m.id;
+    if (hits.includes(pass)) return;
+    hits.push(pass);
+    g.hit(m, u.damage, 17);
+  });
 }
 
 function orbit(g: Game, dt: number) {
@@ -195,7 +252,26 @@ function advance(g: Game, u: ForgeUnit, dt: number) {
   u.cd -= dt;
   const expired = u.life <= 0;
   if (k === 9) {
-    if (expired) toll(g, u, d, l);
+    if (expired) {
+      const r = sunRadius(l);
+      g.blast(u, r, d, 9);
+      if (l >= 4) g.grid.visit(u, r, (m) => (m.stun = Math.max(m.stun, 0.8)));
+    }
+    return;
+  }
+  if (k === 22) {
+    flySaw(g, u);
+    return;
+  }
+  if (k === 23) {
+    if (u.cd <= 0) {
+      g.grid.visit(u, 58, (m) => {
+        g.hit(m, d * 0.22, 8);
+        m.slow = Math.max(m.slow, 0.65);
+      });
+      u.cd = 0.35;
+    }
+    if (expired && l === 5) g.blast(u, 84, d, 8);
     return;
   }
   if (k === 20) {
@@ -243,7 +319,8 @@ function advance(g: Game, u: ForgeUnit, dt: number) {
     if (u.cd <= 0) {
       g.hit(m, d, 7);
       u.cd = 0.56;
-      if (l === 3) {
+      if (l === 5) add(g, unit(20, u, d * 0.75, l, 0.42));
+      if (l >= 3) {
         g.grid.visit(u, 48, (e) => {
           if (e !== m) g.hit(e, d * 0.45, 7);
           e.stun = 0.28;
@@ -276,7 +353,10 @@ function advance(g: Game, u: ForgeUnit, dt: number) {
     u.y += (dy / dist) * step;
   }
   if (k === 10) u.lift = 24 * Math.abs(Math.sin(u.age * 9));
-  if (k === 18) u.lift = 24 + Math.sin(u.age * 14 + u.x * 0.08) * 9;
+  if (k === 18)
+    u.lift =
+      19 +
+      Math.min(1, dist / 100) * (17 + Math.sin(u.age * 14 + u.x * 0.08) * 9);
   if (k === 21) u.lift = Math.max(17, u.lift - 70 * dt);
   if (k === 17 || (!expired && dist - step > 12)) return;
   if (k === 10) {
@@ -296,6 +376,8 @@ function advance(g: Game, u: ForgeUnit, dt: number) {
   if (k === 19) g.blast(u, 131 * area, d, 13, "Bloom!");
   if (k === 18 && m && dist - step <= 12) {
     g.hit(m, d, 8);
+    g.fx(u, u, 8, 36);
+    if (l >= 4) add(g, unit(23, u, d, l, 1.55));
     if (g.forge.ranks[6]) g.blast(u, 46, d * 0.48, 16);
     m.slow = Math.max(m.slow, 0.8);
   }

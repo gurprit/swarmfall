@@ -136,3 +136,30 @@ test("both players see the guest's lightning fan and share its damage", () => {
     ]);
   }
 });
+
+test("late raid frames preserve tower levels, solar markers, blades and Prism rays", () => {
+  const g = new Raid(33);
+  g.n = 17;
+  g.start();
+  g.timer = 100;
+  g.hero.cd = 100;
+  for (const t of g.towers) {
+    const m = g.spawn(2, { x: t.x + 42, y: t.y });
+    m.hp = m.max = 5000;
+  }
+  g.advance();
+  const view = new RaidView();
+  let beams = 0;
+  view.fx = (_a, _b, k, r) => {
+    if (k === 18 && r === 22) beams++;
+  };
+  view.applyFrame(pack(g), 1);
+  expect(view.towers.map((t) => [t.k, t.l])).toEqual(
+    g.towers.map((t) => [t.k, 5]),
+  );
+  expect(
+    view.forge.units.filter((u) => u.k === 9 && u.rank === 5),
+  ).toHaveLength(3);
+  expect(view.forge.units.filter((u) => u.k === 22)).toHaveLength(5);
+  expect(beams).toBe(5);
+});

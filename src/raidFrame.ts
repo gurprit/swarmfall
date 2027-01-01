@@ -30,12 +30,15 @@ export function pack(g: Raid) {
     g.level,
     +(g.power > 0),
     +(g.speed > 0),
+    g.towers.length,
+    ...g.towers.map((t) => Math.round(t.cd * 100)),
     g.party.length,
   ];
   const unit = (u: ForgeUnit) =>
     a.push(
       ...key(u),
       u.k,
+      u.rank,
       u.x,
       u.y,
       u.lift,
@@ -134,7 +137,13 @@ export class RaidView extends Game {
     this.power = read(0, 1);
     this.speed = read(0, 1);
     this.seat = seat;
-    this.towers = batteries(this.status === 1 ? this.n - 1 : this.n);
+    const batteriesForWave = batteries(this.status === 1 ? this.n - 1 : this.n);
+    const cooldowns = list(11, () => read() / 100);
+    this.towers = batteriesForWave
+      .slice(0, cooldowns.length)
+      .map((t, index) =>
+        Object.assign(this.towers[index] ?? {}, t, { cd: cooldowns[index] }),
+      );
     const key = () => read(0) * 32768 + read(0);
     const previous = this.sprites;
     this.sprites = new Map();
@@ -147,7 +156,8 @@ export class RaidView extends Game {
     const units: ForgeUnit[] = [];
     function unit(): ForgeUnit {
       return sprite(key(), {
-        k: read(9, 21),
+        k: read(9, 23),
+        rank: read(1, 5),
         x: read(),
         y: read(),
         lift: read(),
@@ -157,7 +167,6 @@ export class RaidView extends Game {
         cd: read() / 30,
         dx: 0,
         dy: 0,
-        rank: 1,
         target: 0,
         damage: 0,
       });
@@ -240,7 +249,7 @@ export class RaidView extends Game {
       this.fx(
         { x: read(), y: read() },
         { x: read(), y: read() },
-        read(0, 16),
+        read(0, 18),
         read(0, 1000),
         String(read(0) || ""),
       ),

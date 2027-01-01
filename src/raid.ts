@@ -25,15 +25,15 @@ type Fighter = {
   strike: number;
   melee: boolean;
 };
-const fleet = [7, 2, 8, 1, 9, 4, 3, 5];
+const fleet = [8, 9, 7, 17, 18, 2, 1, 4, 3, 5, 0];
 export function batteries(n: number) {
-  return fleet.slice(0, Math.min(8, n + 1)).map((k, i) => {
+  return fleet.slice(0, Math.min(fleet.length, n + 1)).map((k, i) => {
     const a = i * 2.4 + 0.8;
     return {
       x: Math.round(185 * Math.cos(a)),
       y: Math.round(185 * Math.sin(a)),
       k,
-      l: Math.min(3, 1 + Math.floor(n / 5)),
+      l: Math.min(5, 1 + Math.floor(n / 4)),
       paid: 0,
       cd: 0,
     };
@@ -57,7 +57,9 @@ export class Raid extends Game {
     this.addPlayer();
     this.start();
     this.fx = (p, q, k, r = 0, label = "") => {
-      if (this.bursts.length < 48 && (r || k === 2 || Number(label) > 0))
+      // Reserve room for the rays and area markers even in a dense crowd.
+      const damage = Number(label) > 0;
+      if (this.bursts.length < (damage ? 32 : 48) && (r || k === 2 || damage))
         this.bursts.push([
           Math.round(p.x),
           Math.round(p.y),
